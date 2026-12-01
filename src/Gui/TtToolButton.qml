@@ -25,7 +25,7 @@ QQC.ToolButton {
         }
         return false
     }
-    readonly property int effectiveIconSize: root.visionHud ? 18 : QmlUtils.toolbarIconSize
+    readonly property int effectiveIconSize: root.visionHud ? 21 : QmlUtils.toolbarIconSize
     readonly property int effectiveButtonHeight: root.visionHud ? 34 : QmlUtils.toolbarButtonHeight
     readonly property color fgColor: !root.enabled
         ? (root.visionHud ? Qt.rgba(1, 1, 1, 0.36) : Kirigami.Theme.disabledTextColor)
@@ -36,12 +36,12 @@ QQC.ToolButton {
     implicitHeight: root.effectiveButtonHeight
     topPadding: (height - Math.max(root.effectiveIconSize, implicitContentHeight)) / 2
     bottomPadding: topPadding
-    leftPadding: display === QQC.ToolButton.IconOnly ? (height - root.effectiveIconSize) / 2 : (root.visionHud ? 12 : 8)
+    leftPadding: display === QQC.ToolButton.IconOnly ? (height - root.effectiveIconSize) / 2 : (root.visionHud ? 11 : 8)
     rightPadding: leftPadding
     Binding {
         target: root
         property: "font.pixelSize"
-        value: 14
+        value: 15
         when: root.visionHud
     }
     width: display === QQC.ToolButton.IconOnly ? height : implicitWidth

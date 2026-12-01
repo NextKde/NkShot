@@ -7,15 +7,17 @@
 #include "SelectionEditor.h"
 
 #include "CaptureWindow.h"
-#include "Selection.h"
-#include "Geometry.h"
-#include "settings.h"
 #include "DebugUtils.h"
+#include "Geometry.h"
+#include "Selection.h"
+#include "SpectacleCore.h"
+#include "settings.h"
 
 #include <KLocalizedString>
 #include <KWindowSystem>
 
 #include <QGuiApplication>
+#include <QLineF>
 #include <QMouseEvent>
 #include <QPainter>
 #include <QPainterPath>
@@ -130,6 +132,8 @@ public:
     QPointF initialMouseOffset;
     Location dragLocation = Location::None;
     Location lastDragLocation = Location::None;
+    bool startedFromEmpty = false;
+    bool didDrag = false;
     qreal devicePixelRatio = 1;
     qreal devicePixel = 1;
     QPointF mousePos;
@@ -631,6 +635,8 @@ void SelectionEditor::mousePressEvent(QQuickItem *item, QMouseEvent *event)
         auto scenePosition = G::dprRound(event->scenePosition(), item->window()->devicePixelRatio());
         d->mousePos = mapSceneToLogicalGlobalPoint(scenePosition, item);
         Q_EMIT mousePositionChanged();
+        d->startedFromEmpty = d->selection->isEmpty();
+        d->didDrag = false;
         d->setDragLocation(d->mouseLocation(d->mousePos));
         d->setMagnifierLocation(d->dragLocation);
         d->initialMouseOffset = d->determineInitialMouseOffset();
@@ -697,6 +703,13 @@ void SelectionEditor::mouseMoveEvent(QQuickItem *item, QMouseEvent *event)
         break;
     }
     case Location::Outside: {
+        if (d->startedFromEmpty && !d->didDrag) {
+            if (QLineF(d->mousePos, d->startPos).length() < 4.0) {
+                event->accept();
+                return;
+            }
+            d->didDrag = true;
+        }
         d->selection->setRect(qMin(d->mousePos.x(), d->startPos.x()),
                               qMin(d->mousePos.y(), d->startPos.y()),
                               qAbs(d->mousePos.x() - d->startPos.x()) + d->devicePixel,
@@ -740,6 +753,18 @@ void SelectionEditor::mouseReleaseEvent(QQuickItem *item, QMouseEvent *event)
 {
     switch (event->button()) {
     case Qt::LeftButton:
+        if (d->dragLocation == Location::Outside && d->startedFromEmpty && !d->didDrag && !SpectacleCore::instance()->videoMode()) {
+            const QPointF pickPos = d->startPos;
+            d->startedFromEmpty = false;
+            d->didDrag = false;
+            d->setDragLocation(Location::None);
+            d->setMagnifierLocation(Location::FollowMouse);
+            d->initialMouseOffset = {};
+            event->accept();
+            Q_EMIT colorPicked(pickPos);
+            return;
+        }
+        [[fallthrough]];
     case Qt::RightButton:
         if (d->dragLocation == Location::Outside && (Settings::useReleaseToCapture() || d->forceReleaseCapture)) {
             acceptSelection();
@@ -753,6 +778,8 @@ void SelectionEditor::mouseReleaseEvent(QQuickItem *item, QMouseEvent *event)
     default:
         break;
     }
+    d->startedFromEmpty = false;
+    d->didDrag = false;
     d->setDragLocation(Location::None);
     d->setMagnifierLocation(Location::FollowMouse);
     d->initialMouseOffset = {};

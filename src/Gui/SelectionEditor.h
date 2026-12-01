@@ -104,6 +104,7 @@ Q_SIGNALS:
     void magnifierLocationChanged();
 
     void accepted(const QRectF &rect, const ExportManager::Actions &actions);
+    void colorPicked(const QPointF &logicalPos);
 
 protected:
     bool eventFilter(QObject *watched, QEvent *event) override;

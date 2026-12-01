@@ -148,6 +148,8 @@ public Q_SLOTS:
     void cancelScreenshot();
     void pinCaptureSelection(QScreen *preferredScreen = nullptr);
     void startScrollCaptureFromOverlay();
+    Q_INVOKABLE QColor sampleCaptureColor(const QPointF &logicalPos) const;
+    Q_INVOKABLE void pickColorAt(const QPointF &logicalPos);
     void showErrorMessage(const QString &message);
 
 Q_SIGNALS:

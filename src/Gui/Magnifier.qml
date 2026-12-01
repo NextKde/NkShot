@@ -14,12 +14,19 @@ Item {
     id: root
     required property AnnotationViewport viewport
     required property point targetPoint
+    property color sampledColor: "transparent"
+    property bool showColorInfo: false
     property int factor: 4
     readonly property int lensSize: 33 * factor
     readonly property color crosshairColor: Qt.rgba(1, 1, 1, 0.45)
     readonly property real hairline: 1 / Screen.devicePixelRatio
 
-    implicitWidth: lensSize
+    function hexString(c) {
+        const toHex = v => Math.round(Math.max(0, Math.min(1, v)) * 255).toString(16).toUpperCase().padStart(2, "0")
+        return "#" + toHex(c.r) + toHex(c.g) + toHex(c.b)
+    }
+
+    implicitWidth: Math.max(lensSize, coordPill.width)
     implicitHeight: lensSize + coordPill.height + 6
 
     Item {
@@ -140,24 +147,62 @@ Item {
         anchors.top: lensContainer.bottom
         anchors.topMargin: 6
         anchors.horizontalCenter: lensContainer.horizontalCenter
-        implicitWidth: coordLabel.implicitWidth + 16
-        implicitHeight: coordLabel.implicitHeight + 6
+        implicitWidth: pillRow.implicitWidth + 16
+        implicitHeight: pillRow.implicitHeight + 6
         width: implicitWidth
         height: implicitHeight
         radius: height / 2
-        color: Qt.rgba(20 / 255, 22 / 255, 26 / 255, 0.78)
+        color: Qt.rgba(20 / 255, 22 / 255, 26 / 255, 0.84)
         border.width: root.hairline
-        border.color: Qt.rgba(1, 1, 1, 0.16)
+        border.color: Qt.rgba(1, 1, 1, 0.18)
 
-        QQC.Label {
-            id: coordLabel
+        Row {
+            id: pillRow
             anchors.centerIn: parent
-            text: `${Math.round(root.targetPoint.x * Screen.devicePixelRatio)}, ${Math.round(root.targetPoint.y * Screen.devicePixelRatio)}`
-            textFormat: Text.PlainText
-            color: "#FFFFFF"
-            font.pixelSize: 11
-            font.weight: Font.Medium
-            font.features: ({ "tnum": 1 })
+            spacing: 6
+
+            Rectangle {
+                visible: root.showColorInfo && root.sampledColor.a > 0
+                anchors.verticalCenter: parent.verticalCenter
+                width: 10
+                height: 10
+                radius: 5
+                color: root.sampledColor
+                border.width: root.hairline
+                border.color: Qt.rgba(1, 1, 1, 0.65)
+            }
+
+            QQC.Label {
+                visible: root.showColorInfo && root.sampledColor.a > 0
+                anchors.verticalCenter: parent.verticalCenter
+                text: root.hexString(root.sampledColor)
+                textFormat: Text.PlainText
+                color: "#FFFFFF"
+                font.pixelSize: 11
+                font.weight: Font.DemiBold
+                font.family: "monospace"
+                font.features: ({ "tnum": 1 })
+            }
+
+            QQC.Label {
+                visible: root.showColorInfo && root.sampledColor.a > 0
+                anchors.verticalCenter: parent.verticalCenter
+                text: "·"
+                textFormat: Text.PlainText
+                color: Qt.rgba(1, 1, 1, 0.45)
+                font.pixelSize: 11
+            }
+
+            QQC.Label {
+                id: coordLabel
+                anchors.verticalCenter: parent.verticalCenter
+                text: `${Math.round(root.targetPoint.x * Screen.devicePixelRatio)}, ${Math.round(root.targetPoint.y * Screen.devicePixelRatio)}`
+                textFormat: Text.PlainText
+                color: root.showColorInfo && root.sampledColor.a > 0 ? Qt.rgba(1, 1, 1, 0.78) : "#FFFFFF"
+                font.pixelSize: 11
+                font.weight: Font.Medium
+                font.features: ({ "tnum": 1 })
+            }
         }
     }
 }

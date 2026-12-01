@@ -148,7 +148,7 @@ Grid {
         Binding {
             target: propertyCheckBox
             property: "font.pixelSize"
-            value: 14
+            value: 15
             when: root.visionHud
         }
         indicator: Rectangle {
@@ -189,7 +189,7 @@ Grid {
         Binding {
             target: propertySpinBox
             property: "font.pixelSize"
-            value: 14
+            value: 15
             when: root.visionHud
         }
     }
@@ -200,7 +200,7 @@ Grid {
         Binding {
             target: optionLabel
             property: "font.pixelSize"
-            value: 14
+            value: 15
             when: root.visionHud
         }
     }
@@ -305,7 +305,7 @@ Grid {
                 Rectangle { // should we use some kind of image provider instead?
                     id: colorRect
                     anchors.centerIn: parent
-                    width: root.visionHud ? 20 : Kirigami.Units.gridUnit
+                    width: root.visionHud ? 22 : Kirigami.Units.gridUnit
                     height: width
                     radius: height / 2
                     color: root.useSelectionOptions ? root.selectedItem.strokeColor : root.tool.strokeColor
@@ -349,7 +349,7 @@ Grid {
                 Rectangle {
                     id: colorRect
                     anchors.centerIn: parent
-                    width: root.visionHud ? 20 : Kirigami.Units.gridUnit
+                    width: root.visionHud ? 22 : Kirigami.Units.gridUnit
                     height: width
                     radius: height / 2
                     color: root.useSelectionOptions ? root.selectedItem.fillColor : root.tool.fillColor
@@ -455,7 +455,7 @@ Grid {
                     Binding {
                         target: fontButtonLabel
                         property: "font.pixelSize"
-                        value: 14
+                        value: 15
                         when: root.visionHud
                     }
                     text: font.styleName !== "" ?
@@ -477,7 +477,7 @@ Grid {
                 Rectangle {
                     id: colorRect
                     anchors.centerIn: parent
-                    width: root.visionHud ? 20 : Kirigami.Units.gridUnit
+                    width: root.visionHud ? 22 : Kirigami.Units.gridUnit
                     height: width
                     radius: height / 2
                     color: root.useSelectionOptions ? root.selectedItem.fontColor : root.tool.fontColor

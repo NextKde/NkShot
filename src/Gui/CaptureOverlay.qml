@@ -88,7 +88,7 @@ MouseArea {
         id: toolButton
         property bool primaryAction: false
         property string symbol: ""
-        readonly property real iconSize: 18
+        readonly property real iconSize: 21
         readonly property bool iconOnly: display === QQC.AbstractButton.IconOnly
         readonly property color textColor: !enabled ? Qt.rgba(1, 1, 1, 0.36) : "#FFFFFF"
         implicitHeight: 34
@@ -100,13 +100,13 @@ MouseArea {
         width: iconOnly ? height : implicitWidth
         topPadding: (height - Math.max(iconSize, implicitContentHeight)) / 2
         bottomPadding: topPadding
-        leftPadding: iconOnly ? (height - iconSize) / 2 : 15
+        leftPadding: iconOnly ? (height - iconSize) / 2 : 13
         rightPadding: leftPadding
         icon.width: iconSize
         icon.height: iconSize
         icon.color: textColor
         palette.buttonText: textColor
-        font.pixelSize: 14
+        font.pixelSize: 15
         font.weight: primaryAction ? Font.DemiBold : Font.Medium
         background: Rectangle {
             radius: height / 2
@@ -419,8 +419,17 @@ MouseArea {
         // Magnifier
         Loader {
             id: magnifierLoader
+            readonly property bool idleLoupeActive: !SpectacleCore.videoMode
+                && SelectionEditor.selection.empty
+                && root.containsMouse
+                && !mtbHoverHandler.hovered
+                && !optionsMenuButton.menu.visible
+                && !screenshotModeButton.menu.visible
+                && !recordingModeButton.menu.visible
+                && !ExportMenu.visible
+                && !HelpMenu.visible
             readonly property point targetPoint: {
-                if (SelectionEditor.magnifierLocation === SelectionEditor.FollowMouse) {
+                if (idleLoupeActive || SelectionEditor.magnifierLocation === SelectionEditor.FollowMouse) {
                     return SelectionEditor.mousePosition
                 } else {
                     let x = -width
@@ -497,16 +506,17 @@ MouseArea {
             y: rect.y
             z: 100
             visible: active
-                && SelectionEditor.showMagnifier
-                && SelectionEditor.magnifierLocation !== SelectionEditor.None
+                && (idleLoupeActive || (SelectionEditor.showMagnifier && SelectionEditor.magnifierLocation !== SelectionEditor.None))
                 && Geometry.rectIntersects(rect, root.viewportRect)
             active: !SpectacleCore.videoMode
-                && Settings.showMagnifier !== Settings.ShowMagnifierNever
                 && annotationsLoader.item !== null
                 && (root.document?.tool.isNoTool ?? false)
+                && (idleLoupeActive || Settings.showMagnifier !== Settings.ShowMagnifierNever)
             sourceComponent: Magnifier {
                 viewport: annotationsLoader.item
                 targetPoint: magnifierLoader.targetPoint
+                sampledColor: SpectacleCore.sampleCaptureColor(magnifierLoader.targetPoint)
+                showColorInfo: magnifierLoader.idleLoupeActive || SelectionEditor.dragLocation === SelectionEditor.None
             }
         }
 
@@ -629,18 +639,22 @@ MouseArea {
                 ScreenshotModeMenuButton {
                     id: screenshotModeButton
                     focusPolicy: Qt.NoFocus
+                    display: QQC.AbstractButton.IconOnly
                 }
                 RecordingModeMenuButton {
                     id: recordingModeButton
                     focusPolicy: Qt.NoFocus
+                    display: QQC.AbstractButton.IconOnly
                 }
                 OptionsMenuButton {
                     id: optionsMenuButton
                     focusPolicy: Qt.NoFocus
+                    display: QQC.AbstractButton.IconOnly
                 }
             }
 
             HoverHandler {
+                id: mtbHoverHandler
                 target: mainToolBar
                 margin: mainToolBar.padding
                 cursorShape: enabled ?
@@ -713,7 +727,7 @@ MouseArea {
         Component {
             id: imageFinalizerToolBarComponent
             ButtonGrid {
-                spacing: 6
+                spacing: 4
                 ToolButton {
                     objectName: "nkshotCapturePin"
                     visible: !SpectacleCore.videoMode
@@ -799,7 +813,7 @@ MouseArea {
                 spacing: 0
                 ToolBarSizeLabel {}
                 ToolButton {
-                    display: TtToolButton.TextBesideIcon
+                    display: QQC.AbstractButton.IconOnly
                     visible: action.enabled
                     action: RecordAction {}
                 }

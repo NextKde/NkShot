@@ -45,8 +45,8 @@ T.Pane {
     implicitHeight: Math.max(implicitBackgroundHeight + topInset + bottomInset,
                              contentHeight + topPadding + bottomPadding)
 
-    padding: 6
-    spacing: 4
+    padding: visionSourceItem !== null ? 4 : 6
+    spacing: visionSourceItem !== null ? 3 : 4
 
     background: Item {
         Kos.VisionGlass {

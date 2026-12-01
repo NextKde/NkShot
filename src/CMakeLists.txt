@@ -82,6 +82,8 @@ target_sources(spectacle PRIVATE
     Gui/RecordingCountdownWindow.h
     Gui/ColorPickerWindow.cpp
     Gui/ColorPickerWindow.h
+    Gui/ColorPickResultWindow.cpp
+    Gui/ColorPickResultWindow.h
     Imaging/ColorSample.cpp
     Imaging/CodeScanner.cpp
     Imaging/NoteCard.cpp
@@ -302,6 +304,7 @@ qt_target_qml_sources(spectacle
     Gui/TtToolButton.qml
     Gui/UndoRedoGroup.qml
     Gui/ColorPicker.qml
+    Gui/ColorPickResult.qml
     Gui/QuickNote.qml
     Gui/OcrText.qml
     Gui/ScrollCapture.qml

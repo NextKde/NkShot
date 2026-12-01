@@ -13,6 +13,7 @@
 #include "ExportManager.h"
 #include "Geometry.h"
 #include "Gui/CaptureWindow.h"
+#include "Gui/ColorPickResultWindow.h"
 #include "Gui/InlineMessageModel.h"
 #include "Gui/PinnedImageWindow.h"
 #include "Gui/QuickNoteWindow.h"
@@ -169,6 +170,7 @@ SpectacleCore::SpectacleCore(QObject *parent)
             syncExportImage();
         }
     });
+    connect(SelectionEditor::instance(), &SelectionEditor::colorPicked, this, &SpectacleCore::pickColorAt);
     connect(SelectionEditor::instance(), &SelectionEditor::accepted,
             this, [this](const QRectF &rect, const ExportManager::Actions &actions){
         const bool acceptedVideo=m_videoMode;
@@ -1305,6 +1307,56 @@ void SpectacleCore::startScrollCaptureFromOverlay()
             }
             view->show();
             view->requestActivate();
+            deleteWindows();
+        },
+        Qt::QueuedConnection);
+}
+
+QColor SpectacleCore::sampleCaptureColor(const QPointF &logicalPos) const
+{
+    if (!m_annotationDocument) {
+        return {};
+    }
+    const QImage img = m_annotationDocument->baseImage();
+    if (img.isNull()) {
+        return {};
+    }
+    const qreal dpr = img.devicePixelRatio() > 0 ? img.devicePixelRatio() : 1.0;
+    const QRectF bounds = SelectionEditor::instance()->screensRect();
+    const QPointF relativePos = bounds.isEmpty() ? logicalPos : (logicalPos - bounds.topLeft());
+    const int px = qBound(0, qFloor(relativePos.x() * dpr), img.width() - 1);
+    const int py = qBound(0, qFloor(relativePos.y() * dpr), img.height() - 1);
+    return img.pixelColor(px, py);
+}
+
+void SpectacleCore::pickColorAt(const QPointF &logicalPos)
+{
+    if (m_videoMode) {
+        return;
+    }
+    const QColor color = sampleCaptureColor(logicalPos);
+    if (!color.isValid()) {
+        return;
+    }
+    ++m_captureEpoch;
+    QMetaObject::invokeMethod(
+        this,
+        [this, color, logicalPos] {
+            auto *card = new ColorPickResultWindow(color, logicalPos.toPoint(), getQmlEngine());
+            if (card->status() != QQuickView::Ready) {
+                delete card;
+                return;
+            }
+            if (QScreen *screen = QGuiApplication::screenAt(logicalPos.toPoint())) {
+                card->setScreen(screen);
+                const QRect avail = screen->availableGeometry();
+                const QPoint desired = logicalPos.toPoint() + QPoint(18, 18);
+                const int maxX = qMax(avail.left(), avail.right() - card->width() + 1);
+                const int maxY = qMax(avail.top(), avail.bottom() - card->height() + 1);
+                card->setPosition(QPoint(qBound(avail.left(), desired.x(), maxX), qBound(avail.top(), desired.y(), maxY)));
+            }
+            card->show();
+            card->requestActivate();
             deleteWindows();
         },
         Qt::QueuedConnection);
