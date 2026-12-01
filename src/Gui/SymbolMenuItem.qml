@@ -125,7 +125,7 @@ QQC.MenuItem {
                 opacity: content.hasIcon ? 1 : 0
                 name: SymbolMap.glyph(root.glyphName)
                 size: root.glyphSize
-                color: !root.enabled ? Kos.AppTheme.disabledText
+                color: !root.enabled ? root.Kirigami.Theme.disabledTextColor
                     : root.icon.color.a > 0 ? root.icon.color : root.palette.windowText
             }
 
@@ -139,7 +139,7 @@ QQC.MenuItem {
                 text: root.Kirigami.MnemonicData.richTextLabel
                 textFormat: Text.RichText
                 font: root.font
-                color: root.enabled ? root.palette.windowText : Kos.AppTheme.disabledText
+                color: root.enabled ? root.palette.windowText : root.Kirigami.Theme.disabledTextColor
                 elide: Text.ElideRight
                 verticalAlignment: Text.AlignVCenter
             }
@@ -157,7 +157,7 @@ QQC.MenuItem {
                 // ("Ctrl+Shift+S" here, "Strg+Umschalt+S" on a German desktop).
                 text: visible ? shortcutResolver.nativeText : ""
                 font: root.font
-                color: root.enabled ? root.palette.windowText : Kos.AppTheme.disabledText
+                color: root.enabled ? root.palette.windowText : root.Kirigami.Theme.disabledTextColor
                 opacity: root.enabled ? 0.7 : 1
                 horizontalAlignment: Text.AlignRight
                 verticalAlignment: Text.AlignVCenter

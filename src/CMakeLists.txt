@@ -34,7 +34,12 @@ endif()
 endif()
 # Preserve upstream internal target/module names; isolate the installed binary.
 set_target_properties(spectacle PROPERTIES OUTPUT_NAME nkshot)
-qt_add_qml_module(spectacle URI ${SPECTACLE_QML_URI} DEPENDENCIES QtCore QtQuick)
+option(NKSHOT_QML_CACHEGEN "Compile NkShot QML files to C++ via qmlcachegen" OFF)
+set(_nkshot_qml_cachegen_arg)
+if(NOT NKSHOT_QML_CACHEGEN)
+    set(_nkshot_qml_cachegen_arg NO_CACHEGEN)
+endif()
+qt_add_qml_module(spectacle URI ${SPECTACLE_QML_URI} DEPENDENCIES QtCore QtQuick ${_nkshot_qml_cachegen_arg})
 
 target_sources(spectacle PRIVATE
     ${SPECTACLE_SRCS}
@@ -267,11 +272,13 @@ qt_target_qml_sources(spectacle
     Gui/SymbolMenuItem.qml
     Gui/NewScreenshotToolButton.qml
     Gui/OcrAction.qml
+    Gui/OptionsGlassMenu.qml
     Gui/OptionsMenuButton.qml
     Gui/Outline.qml
     Gui/QmlUtils.qml
     Gui/RecordAction.qml
     Gui/RecordingModeButtonsColumn.qml
+    Gui/RecordingModeGlassMenu.qml
     Gui/RecordingModeMenuButton.qml
     Gui/RecordingSettingsColumn.qml
     Gui/BeautifyImagePopup.qml
@@ -309,6 +316,7 @@ qt_target_qml_sources(spectacle
     Gui/MediaDropTarget.qml
     Gui/ViewerPage.qml
     Gui/ViewerWindowControls.qml
+    Gui/VisionGlass.qml
 )
 
 # The optional host module must not become a required QML import.

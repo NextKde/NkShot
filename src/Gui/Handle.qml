@@ -34,6 +34,9 @@ Shape {
     containsMode: Shape.FillContains
     preferredRendererType: Shape.CurveRenderer
 
+    readonly property real dotSize: dprRoundEven(8)
+    readonly property real shadowSize: dprRoundEven(10)
+
     implicitWidth: visualWidth
     implicitHeight: visualHeight
 
@@ -146,55 +149,22 @@ Shape {
         return radiusY * Math.sin(degrees * (Math.PI / 180)) + centerY
     }
 
-    ShapePath {
-        fillColor: root.fillColor
-        strokeWidth: root.strokeWidth
-        strokeColor: root.strokeColor
-        strokeStyle: root.strokeStyle
-        joinStyle: root.joinStyle
-        capStyle: root.capStyle
-        pathHints: (Math.abs(root.sweepAngle) === 360 || Math.abs(root.sweepAngle) <= 180
-            ? ShapePath.PathConvex : ShapePath.PathSolid)
-            | ShapePath.PathNonOverlappingControlPointTriangles
-        PathAngleArc {
-            moveToStart: true // this path should not be affected by startX/startY
-            radiusX: root.radiusX
-            radiusY: root.radiusY
-            // offset with stroke and prevent scale from being applied to the offset
-            centerX: root.centerX
-            centerY: root.centerY
-            startAngle: root.startAngle // Zero is 3 o'clock, positive goes clockwise
-            sweepAngle: root.sweepAngle // positive goes clockwise
-        }
-        PathLine {
-            id: lineFromArcEnd
-            x: if (root.sweepAngle % 360 === 0) {
-                return root.arcEndX
-            } else if (root.sweepAngle % 180 === 0) {
-                return root.arcStartX
-            } else {
-                return root.centerX
-            }
-            y: if (root.sweepAngle % 360 === 0) {
-                return root.arcEndY
-            } else if (root.sweepAngle % 180 === 0) {
-                return root.arcStartY
-            } else {
-                return root.centerY
-            }
-        }
-        PathLine {
-            id: lineFromCenter
-            x: if (root.sweepAngle % 180 === 0) {
-                return root.arcEndX
-            } else {
-                return root.arcStartX
-            }
-            y: if (root.sweepAngle % 180 === 0) {
-                return root.arcEndY
-            } else {
-                return root.arcStartY
-            }
-        }
+    Rectangle {
+        width: root.shadowSize
+        height: root.shadowSize
+        x: (root.width - width) / 2
+        y: (root.height - height) / 2 + 1
+        radius: width / 2
+        color: Qt.rgba(0, 0, 0, 0.22)
+    }
+
+    Rectangle {
+        anchors.centerIn: parent
+        width: root.dotSize
+        height: root.dotSize
+        radius: width / 2
+        color: root.fillColor
+        border.width: root.strokeWidth > 0 ? root.strokeWidth : 1 / Screen.devicePixelRatio
+        border.color: root.strokeColor
     }
 }

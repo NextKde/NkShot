@@ -15,7 +15,18 @@ QQC.ToolButton {
     // take their icon from an Action keep working: SymbolMap translates either
     // form.
     property string symbol: ""
-    icon.color: enabled ? palette.buttonText : Kos.AppTheme.disabledText
+    readonly property bool visionHud: {
+        for (let p = root.parent; p; p = p.parent) {
+            if (p.visionSourceItem !== undefined) {
+                return p.visionSourceItem !== null
+            }
+        }
+        return false
+    }
+    readonly property color fgColor: !root.enabled
+        ? (root.visionHud ? Qt.rgba(1, 1, 1, 0.36) : Kirigami.Theme.disabledTextColor)
+        : (root.visionHud ? (root.checked ? "#1C1E24" : "#F5F7FA") : Kirigami.Theme.textColor)
+    icon.color: root.fgColor
     icon.width: QmlUtils.toolbarIconSize
     icon.height: QmlUtils.toolbarIconSize
     implicitHeight: QmlUtils.toolbarButtonHeight
@@ -28,8 +39,10 @@ QQC.ToolButton {
     // surrounding capsule is custom drawn.
     background: Rectangle {
         radius: height / 2
-        color: root.down || root.checked ? Qt.alpha(root.palette.windowText, 0.13)
-            : root.hovered ? Qt.alpha(root.palette.windowText, 0.07)
+        color: root.checked && root.visionHud ? Qt.rgba(1, 1, 1, 0.92)
+            : root.down ? Qt.alpha(root.visionHud ? "#FFFFFF" : Kirigami.Theme.textColor, root.visionHud ? 0.24 : 0.15)
+            : root.checked ? Qt.alpha(Kirigami.Theme.textColor, 0.14)
+            : root.hovered ? Qt.alpha(root.visionHud ? "#FFFFFF" : Kirigami.Theme.textColor, root.visionHud ? 0.13 : 0.08)
             : "transparent"
         Rectangle {
             anchors.fill: parent
@@ -51,7 +64,7 @@ QQC.ToolButton {
         text: root.text
         display: root.display
         spacing: Kirigami.Units.smallSpacing
-        color: root.enabled ? root.palette.buttonText : Kos.AppTheme.disabledText
+        color: root.fgColor
         iconSize: QmlUtils.toolbarIconSize
         mirrored: root.mirrored
         font: root.font

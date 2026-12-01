@@ -15,7 +15,7 @@ var names = {
     "color-management": "circle_lefthalf_fill",
     "color-picker": "eyedropper",
     "configure": "gear",
-    "dialog-cancel": "xmark_circle",
+    "dialog-cancel": "xmark",
     "dialog-close": "xmark",
     "dialog-ok": "checkmark",
     "document-edit": "pencil",

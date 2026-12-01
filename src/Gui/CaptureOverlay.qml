@@ -84,44 +84,47 @@ MouseArea {
         maximumTextureSize: 2048
     }
 
-    component ToolButton: Kos.LiquidActionButton {
+    component ToolButton: QQC.ToolButton {
         id: toolButton
         property bool primaryAction: false
         property string symbol: ""
-        materialForm: false
-        implicitHeight: QmlUtils.toolbarButtonHeight
-        iconSize: QmlUtils.toolbarIconSize
-        iconOnly: display === QQC.AbstractButton.IconOnly
-        highlighted: primaryAction
+        readonly property real iconSize: 15
+        readonly property bool iconOnly: display === QQC.AbstractButton.IconOnly
+        readonly property color textColor: !enabled ? Qt.rgba(1, 1, 1, 0.36) : "#FFFFFF"
+        implicitHeight: Math.max(30, QmlUtils.toolbarButtonHeight)
         focusPolicy: Qt.NoFocus
         display: QQC.AbstractButton.TextBesideIcon
         implicitWidth: iconOnly ? implicitHeight
-            : Math.max(2 * QmlUtils.toolbarButtonHeight,
+            : Math.max(2 * implicitHeight,
                        implicitContentWidth + leftPadding + rightPadding)
         width: iconOnly ? height : implicitWidth
         topPadding: (height - Math.max(iconSize, implicitContentHeight)) / 2
         bottomPadding: topPadding
-        leftPadding: iconOnly ? (height - iconSize) / 2 : 12
+        leftPadding: iconOnly ? (height - iconSize) / 2 : 14
         rightPadding: leftPadding
         icon.width: iconSize
         icon.height: iconSize
         icon.color: textColor
-        // Captured imagery also tints the panel; use full-contrast foreground ink.
-        textColor: !enabled ? Kos.AppTheme.disabledText
-            : primaryAction ? "#FFFFFF" : Kos.AppTheme.paletteText
-        reduceMotion: Settings.reduceUiMotion
-        Rectangle {
-            anchors.fill: parent
-            visible: !toolButton.materialForm && !toolButton.highlighted && !toolButton.checked
-            radius: toolButton.cornerRadius
-            color: Kos.AppTheme.paletteText
-            opacity: toolButton.down ? 0.13 : toolButton.hovered ? 0.07 : 0
-            Behavior on opacity {
-                NumberAnimation { duration: Settings.reduceUiMotion ? 0 : 150 }
+        palette.buttonText: textColor
+        font.weight: primaryAction ? Font.DemiBold : Font.Medium
+        background: Rectangle {
+            radius: height / 2
+            color: toolButton.primaryAction
+                ? (toolButton.down ? Qt.darker(Kos.AppTheme.accent, 1.12)
+                    : toolButton.hovered ? Qt.lighter(Kos.AppTheme.accent, 1.06)
+                    : Kos.AppTheme.accent)
+                : (toolButton.down || toolButton.checked ? Qt.rgba(1, 1, 1, 0.24)
+                    : toolButton.hovered ? Qt.rgba(1, 1, 1, 0.15)
+                    : "transparent")
+            border.width: !toolButton.primaryAction
+                && (toolButton.hovered || toolButton.checked || toolButton.down)
+                ? 1 / Screen.devicePixelRatio : 0
+            border.color: Qt.rgba(1, 1, 1, 0.18)
+            Behavior on color {
+                ColorAnimation { duration: Settings.reduceUiMotion ? 0 : 120 }
             }
         }
         contentItem: SymbolLabel {
-            z: 1
             control: toolButton
             symbol: toolButton.symbol
                 || (toolButton.action && toolButton.action.symbol !== undefined ? toolButton.action.symbol : "")
@@ -134,7 +137,7 @@ MouseArea {
         QQC.ToolTip.delay: Kirigami.Units.toolTipDelay
     }
     component CaptureMenuItem: GlassMenuItem {}
-    component CaptureMenu: GlassMenu {}
+    component CaptureMenu: GlassMenu { visionHud: true }
 
     component ToolBarSizeLabel: SizeLabel {
         height: QmlUtils.toolbarButtonHeight
@@ -163,7 +166,7 @@ MouseArea {
         LayoutMirroring.enabled: false
         Behavior on opacity {
             NumberAnimation {
-                duration: Settings.reduceUiMotion ? 0 : Kirigami.Units.longDuration
+                duration: Settings.reduceUiMotion ? 0 : 150
                 easing.type: Easing.OutCubic
             }
         }
@@ -193,21 +196,42 @@ MouseArea {
         anchors.centerIn: parent
         visible: opacity > 0 && !SpectacleCore.videoPlatform.isRecording
         state: selectionOverlay.opacity === 0.25 ? "active" : "inactive"
-        sourceComponent: Kirigami.Heading {
-            id: cropToolHelp
-            horizontalAlignment: Text.AlignHCenter
-            verticalAlignment: Text.AlignVCenter
-            text: i18nc("@info basic crop tool explanation", "Click and drag to make a selection.")
-            padding: cropToolHelpMetrics.height - cropToolHelpMetrics.descent
-            leftPadding: cropToolHelpMetrics.height
-            rightPadding: cropToolHelpMetrics.height
-            background: FloatingBackground {
-                radius: cropToolHelpMetrics.height
-                color: Qt.alpha(palette.window, 0.9)
+        animationDuration: Settings.reduceUiMotion ? 0 : 150
+        scale: state === "active" ? 1.0 : 0.96
+        Behavior on scale {
+            NumberAnimation {
+                duration: Settings.reduceUiMotion ? 0 : 150
+                easing.type: Easing.OutCubic
             }
-            FontMetrics {
-                id: cropToolHelpMetrics
-                font: cropToolHelp.font
+        }
+        sourceComponent: Item {
+            id: cropToolHelp
+            implicitWidth: helpRow.implicitWidth + 32
+            implicitHeight: Math.max(34, helpRow.implicitHeight + 16)
+
+            VisionGlass {
+                anchors.fill: parent
+                sourceItem: !SpectacleCore.videoMode ? annotationsLoader.item : null
+                radius: height / 2
+                reduceTransparency: !Settings.useLiquidMaterial
+            }
+
+            RowLayout {
+                id: helpRow
+                anchors.centerIn: parent
+                spacing: 8
+                SymbolLabel {
+                    symbol: "transform-crop"
+                    iconSize: 14
+                    color: "#F5F7FA"
+                }
+                QQC.Label {
+                    text: i18nc("@info basic crop tool explanation", "Click and drag to make a selection.")
+                    textFormat: Text.PlainText
+                    font.pixelSize: 13
+                    font.weight: Font.Medium
+                    color: "#F5F7FA"
+                }
             }
         }
     }
@@ -224,14 +248,16 @@ MouseArea {
         }
         readonly property color frameColor: Settings.useLightMaskColor ? "black" : "white"
         // Rounded arcs can enter the rectangular recording despite the outward stroke offset.
-        cornerRadius: SpectacleCore.videoPlatform.isRecording ? 0 : dprRound(4)
+        cornerRadius: SpectacleCore.videoPlatform.isRecording ? 0 : dprRound(12)
         dashSvgPath: svgPath
         visible: !SelectionEditor.selection.empty
             && Geometry.rectIntersects(Qt.rect(x,y,width,height), Qt.rect(0,0,parent.width, parent.height))
         enabled: root.document?.tool.isNoTool || SpectacleCore.videoMode
         strokeWidth: dprRound(1)
-        strokeColor: SpectacleCore.videoPlatform.isRecording ? frameColor : "transparent"
-        dashColor: SpectacleCore.videoPlatform.isRecording ? palette.active.base : frameColor
+        strokeColor: SpectacleCore.videoPlatform.isRecording ? frameColor : Qt.rgba(0, 0, 0, 0.35)
+        dashColor: SpectacleCore.videoPlatform.isRecording ? palette.active.base : Qt.rgba(1, 1, 1, 0.95)
+        dashPattern: SpectacleCore.videoPlatform.isRecording ? [0.01, Kirigami.Units.smallSpacing / strokeWidth + 2] : regularDashPattern(5)
+        dashCapStyle: SpectacleCore.videoPlatform.isRecording ? ShapePath.RoundCap : ShapePath.FlatCap
         // We need to be a bit careful about staying out of the recorded area
         x: roundPos(SelectionEditor.selection.x - root.viewportRect.x)
         y: roundPos(SelectionEditor.selection.y - root.viewportRect.y)
@@ -247,9 +273,9 @@ MouseArea {
             visible: enabled && selectionRectangle.visible
                 && SelectionEditor.dragLocation === SelectionEditor.None
                 && Geometry.rectIntersects(Qt.rect(x,y,width,height), root.viewportRect)
-            fillColor: selectionRectangle.frameColor
-            strokeColor: Qt.alpha(Settings.useLightMaskColor ? "white" : "black", 0.4)
-            strokeWidth: 1 / contextWindow.devicePixelRatio
+            fillColor: "#FFFFFF"
+            strokeColor: Qt.rgba(0, 0, 0, 0.35)
+            strokeWidth: dprRound(1)
         }
 
         SelectionHandle {
@@ -299,10 +325,11 @@ MouseArea {
         readonly property bool allowToolbars: {
             let emptyHovered = (root.containsMouse || annotationsLoader.item?.hovered) && SelectionEditor.selection.empty
             let menuVisible = ExportMenu.visible
-            menuVisible |= OptionsMenu.visible
+            menuVisible |= OptionsMenu.visible || optionsMenuButton.menu.visible
             menuVisible |= HelpMenu.visible
             menuVisible |= screenshotModeButton.menu.visible
-            menuVisible |= RecordingModeMenu.visible
+            menuVisible |= RecordingModeMenu.visible || recordingModeButton.menu.visible
+            menuVisible |= atbLoader.item?.extraMenuVisible ?? false
             let pressed = SelectionEditor.dragLocation || annotationsLoader.item?.anyPressed
             return !SpectacleCore.videoPlatform.isRecording && !pressed
                 && (emptyHovered || !SelectionEditor.selection.empty || menuVisible)
@@ -471,39 +498,46 @@ MouseArea {
         }
 
         AnimatedLoader {
+            id: sizeBadgeLoader
             z: 100
-            state: SelectionEditor.dragLocation && Geometry.rectIntersects(root.viewportRect, SelectionEditor.selection.rect)
-                && Geometry.rectContains(root.viewportRect, x, y, width, height)
+            animationDuration: Settings.reduceUiMotion ? 0 : 150
+            state: !SelectionEditor.selection.empty
+                && !SpectacleCore.videoPlatform.isRecording
+                && Geometry.rectIntersects(root.viewportRect, SelectionEditor.selection.rect)
                 ? "active" : "inactive"
-            active: SelectionEditor.dragLocation || visible
+            active: !SelectionEditor.selection.empty || visible
             height: {
                 let h = dprRound(implicitHeight)
                 return h + h % 2
             }
             width: dprCeil(implicitWidth)
             x: {
-                let x = SelectionEditor.mousePosition.x + Kirigami.Units.gridUnit
-                if (x + width > root.viewportRect.right) {
-                    x -= Kirigami.Units.gridUnit * 2 + width
-                }
-                return dprRound(x)
+                const minX = root.viewportRect.x + 8
+                const maxX = Math.max(minX, root.viewportRect.right - width - 8)
+                return dprRound(Math.max(minX, Math.min(SelectionEditor.selection.left, maxX)))
             }
             y: {
-                let y = SelectionEditor.mousePosition.y - height / 2
-                if (y < root.viewportRect.top) {
-                    y += height / 2
-                } else if (y + height > root.viewportRect.bottom) {
-                    y -= height / 2
+                const aboveY = SelectionEditor.selection.top - height - 8
+                if (aboveY >= root.viewportRect.y + 8) {
+                    return dprRound(aboveY)
                 }
-                return dprRound(y)
+                return dprRound(Math.min(root.viewportRect.bottom - height - 8,
+                                         SelectionEditor.selection.top + 8))
             }
-            sourceComponent: SizeLabel {
-                size: root.rawSelectionSize
-                padding: Kirigami.Units.smallSpacing
-                leftPadding: QmlUtils.fontMetrics.descent + padding
-                rightPadding: leftPadding
-                background: FloatingBackground {
-                    color: Qt.alpha(palette.window, 0.9)
+            sourceComponent: Rectangle {
+                implicitWidth: cornerSizeLabel.implicitWidth + 20
+                implicitHeight: cornerSizeLabel.implicitHeight + 8
+                radius: height / 2
+                color: Qt.rgba(20 / 255, 22 / 255, 26 / 255, 0.78)
+                border.width: 1 / contextWindow.devicePixelRatio
+                border.color: Qt.rgba(1, 1, 1, 0.16)
+                SizeLabel {
+                    id: cornerSizeLabel
+                    anchors.centerIn: parent
+                    size: root.rawSelectionSize
+                    color: "#FFFFFF"
+                    font.pixelSize: 12
+                    font.weight: Font.Medium
                 }
             }
         }
@@ -531,8 +565,10 @@ MouseArea {
         // Main ToolBar
         FloatingToolBar {
             id: mainToolBar
+            radius: height / 2
             // Reserve liquid layers for the annotation and finalizer panels after selection.
             backdrop: SelectionEditor.selection.empty ? imageBackdrop : null
+            visionSourceItem: !SpectacleCore.videoMode ? annotationsLoader.item : null
             readonly property rect rect: Qt.rect(x, y, width, height)
             property bool rememberPosition: false
             property alias dragging: mtbDragHandler.active
@@ -557,11 +593,17 @@ MouseArea {
                         && !Geometry.rectIntersects(mainToolBar.rect, SelectionEditor.handlesRect)))
             Behavior on opacity {
                 NumberAnimation {
-                    duration: Settings.reduceUiMotion ? 0 : Kirigami.Units.longDuration
+                    duration: Settings.reduceUiMotion ? 0 : 150
                     easing.type: Easing.OutCubic
                 }
             }
-            layer.enabled: GraphicsInfo.api !== GraphicsInfo.Software // Software layers can lose rounded alpha.
+            scale: opacity > 0 ? 1.0 : 0.97
+            Behavior on scale {
+                NumberAnimation {
+                    duration: Settings.reduceUiMotion ? 0 : 150
+                    easing.type: Easing.OutCubic
+                }
+            }
             focusPolicy: Qt.NoFocus
             contentItem: ButtonGrid {
                 spacing: parent.spacing
@@ -576,9 +618,11 @@ MouseArea {
                     focusPolicy: Qt.NoFocus
                 }
                 RecordingModeMenuButton {
+                    id: recordingModeButton
                     focusPolicy: Qt.NoFocus
                 }
                 OptionsMenuButton {
+                    id: optionsMenuButton
                     focusPolicy: Qt.NoFocus
                 }
             }
@@ -656,17 +700,17 @@ MouseArea {
         Component {
             id: imageFinalizerToolBarComponent
             ButtonGrid {
-                spacing: 0
-                ToolBarSizeLabel { color: Kos.AppTheme.mutedText }
+                spacing: 6
                 ToolButton {
-                    objectName: "nkshotCaptureCancel"
                     visible: action.enabled
                     display: QQC.AbstractButton.IconOnly
-                    action: CancelAction {}
+                    action: CopyImageAction {}
                 }
-                ToolButton { visible: action.enabled; action: CopyImageAction {} }
-                ToolButton { visible: action.enabled; action: SaveAction {} }
-                Item { implicitWidth: Kirigami.Units.mediumSpacing; implicitHeight: 1 }
+                ToolButton {
+                    visible: action.enabled
+                    display: QQC.AbstractButton.IconOnly
+                    action: SaveAction {}
+                }
                 ToolButton {
                     id: captureMoreButton
                     display: QQC.AbstractButton.IconOnly
@@ -687,7 +731,7 @@ MouseArea {
                             icon.name: "document-share"
                             onTriggered: Qt.callLater(function() { ExportMenu.popup(captureMoreButton) })
                         }
-                        QQC.MenuSeparator { contentItem: Rectangle { implicitHeight: 1; color: Kos.AppTheme.border } }
+                        QQC.MenuSeparator { contentItem: Rectangle { implicitHeight: 1; color: Qt.rgba(1, 1, 1, 0.16) } }
                         CaptureMenuItem {
                             text: i18nc("@action", "New Screenshot")
                             icon.name: "camera-photo"
@@ -697,20 +741,32 @@ MouseArea {
                             text: i18nc("@action", "New Recording")
                             icon.name: "camera-video"
                             enabled: SpectacleCore.videoPlatform.supportedRecordingModes !== VideoPlatform.NoRecordingModes
-                            onTriggered: Qt.callLater(function() { RecordingModeMenu.popup(captureMoreButton) })
+                            onTriggered: Qt.callLater(function() { recordingModeButton.menu.popup(captureMoreButton) })
                         }
                         CaptureMenuItem {
                             text: i18nc("@action", "Options")
                             icon.name: "configure"
-                            onTriggered: Qt.callLater(function() { OptionsMenu.popup(captureMoreButton) })
+                            onTriggered: Qt.callLater(function() { optionsMenuButton.menu.popup(captureMoreButton) })
                         }
                     }
                 }
-                Item { implicitWidth: Kirigami.Units.mediumSpacing; implicitHeight: 1 }
+                Rectangle {
+                    implicitWidth: 1
+                    implicitHeight: 18
+                    radius: 0.5
+                    color: Qt.rgba(1, 1, 1, 0.22)
+                }
+                ToolButton {
+                    objectName: "nkshotCaptureCancel"
+                    visible: action.enabled
+                    display: QQC.AbstractButton.IconOnly
+                    action: CancelAction {}
+                }
                 ToolButton {
                     objectName: "nkshotCaptureDone"
                     visible: action.enabled
                     primaryAction: true
+                    display: QQC.AbstractButton.TextBesideIcon
                     action: AcceptAction {}
                     text: i18nc("@action finish screenshot selection", "Done")
                 }
@@ -742,28 +798,31 @@ MouseArea {
             z: 2
             sourceComponent: FloatingToolBar {
                 id: annotationsToolBar
+                radius: Math.min(width, height) / 2
+                visionSourceItem: !SpectacleCore.videoMode ? annotationsLoader.item : null
+                readonly property bool extraMenuVisible: annotationsContents.extraMenuVisible
                 property bool rememberPosition: false
 
-                readonly property rect bounds: SelectionEditor.selection.empty 
-                    ? screensRectItem.getDominantScreenRect()
-                    : screensRectItem.getScreenForEdge(SelectionEditor.selection.top)
+                readonly property rect bounds: screensRectItem.getDominantScreenRect()
 
-                readonly property int valignment: {
-                    const spaceAbove = SelectionEditor.handlesRect.top - bounds.top
-                    const neededSpace = height + annotationsToolBar.bottomPadding
-
-                    if (spaceAbove >= neededSpace || SelectionEditor.selection.empty) {
-                        return Qt.AlignTop
-                    } else {
-                        return Qt.AlignBottom
-                    }
+                readonly property bool placeOnRight: {
+                    const spaceRight = bounds.right - SelectionEditor.handlesRect.right
+                    const spaceLeft = SelectionEditor.handlesRect.left - bounds.left
+                    return spaceRight >= width + 18 || spaceRight >= spaceLeft
                 }
                 property alias dragging: dragHandler.active
                 visible: opacity > 0
                 opacity: screensRectItem.allowToolbars && Geometry.rectIntersects(atbLoader.rect, root.viewportRect)
                 Behavior on opacity {
                     NumberAnimation {
-                        duration: Settings.reduceUiMotion ? 0 : Kirigami.Units.longDuration
+                        duration: Settings.reduceUiMotion ? 0 : 150
+                        easing.type: Easing.OutCubic
+                    }
+                }
+                scale: opacity > 0 ? 1.0 : 0.97
+                Behavior on scale {
+                    NumberAnimation {
+                        duration: Settings.reduceUiMotion ? 0 : 150
                         easing.type: Easing.OutCubic
                     }
                 }
@@ -775,41 +834,36 @@ MouseArea {
                     id: annotationsContents
                     paletteMode: true
                     essentialsOnly: true
-                    spacing: parent.spacing
+                    showUndoRedo: (root.document?.undoStackDepth ?? 0) > 0 || (root.document?.redoStackDepth ?? 0) > 0
+                    flow: SelectionEditor.selection.empty ? Grid.LeftToRight : Grid.TopToBottom
+                    spacing: 4
                     displayMode: QQC.AbstractButton.IconOnly
                     buttonFocusPolicy: Qt.NoFocus
                     isFullscreenCapture: true
                 }
 
-                topLeftRadius: otbLoader.visible
-                    && otbLoader.x === 0
-                    && (otbLoader.valignment & Qt.AlignTop)
-                    && !SelectionEditor.selection.empty ? 0 : radius
-                topRightRadius: otbLoader.visible
-                    && otbLoader.x === width - otbLoader.width
-                    && (otbLoader.valignment & Qt.AlignTop)
-                    && !SelectionEditor.selection.empty? 0 : radius
-                bottomLeftRadius: otbLoader.visible
-                    && otbLoader.x === 0
-                    && ((otbLoader.valignment & Qt.AlignBottom)
-                    || SelectionEditor.selection.empty) ? 0 : radius
-                bottomRightRadius: otbLoader.visible
-                    && otbLoader.x === width - otbLoader.width
-                    && ((otbLoader.valignment & Qt.AlignBottom)
-                    || SelectionEditor.selection.empty) ? 0 : radius
-
                 Binding {
                     property: "x"
                     target: atbLoader
                     value: {
-                        const v = SelectionEditor.selection.empty ? (root.width - annotationsToolBar.width) / 2 + root.viewportRect.x
-                                                    : SelectionEditor.selection.horizontalCenter - annotationsToolBar.width / 2
+                        if (SelectionEditor.selection.empty) {
+                            const v = (root.width - annotationsToolBar.width) / 2 + root.viewportRect.x
+                            return screensRectItem.constrainToRect(
+                                dprRound(v),
+                                annotationsToolBar.width,
+                                annotationsToolBar.bounds,
+                                annotationsToolBar.leftPadding
+                            )
+                        }
+                        const v = annotationsToolBar.placeOnRight
+                            ? SelectionEditor.handlesRect.right + 10
+                            : SelectionEditor.handlesRect.left - annotationsToolBar.width - 10
                         return screensRectItem.constrainToRect(
-                            dprRound(v), 
-                            annotationsToolBar.width, 
-                            annotationsToolBar.bounds, 
-                            annotationsToolBar.leftPadding
-                        );
+                            dprRound(v),
+                            annotationsToolBar.width,
+                            annotationsToolBar.bounds,
+                            8
+                        )
                     }
                     when: screensRectItem.allowToolbars && !annotationsToolBar.rememberPosition
                     restoreMode: Binding.RestoreNone
@@ -818,42 +872,16 @@ MouseArea {
                     property: "y"
                     target: atbLoader
                     value: {
-                        let v = 0
-
                         if (SelectionEditor.selection.empty) {
-                            v = root.viewportRect.y + annotationsToolBar.topPadding
-                        } else if (annotationsToolBar.valignment & Qt.AlignTop) {
-                            v = SelectionEditor.handlesRect.top - annotationsToolBar.height - annotationsToolBar.bottomPadding
-                        } else if (annotationsToolBar.valignment & Qt.AlignBottom) {
-                            v = Math.max(SelectionEditor.selection.top, SelectionEditor.handlesRect.top + Kirigami.Units.gridUnit)
-                                + annotationsToolBar.topPadding
-                        } else {
-                            v = (root.height - annotationsToolBar.height) / 2 - parent.y
+                            return dprRound(root.viewportRect.y + annotationsToolBar.topPadding)
                         }
-                        const minY = annotationsToolBar.bounds.top + annotationsToolBar.topPadding;
-                        const maxY = annotationsToolBar.bounds.bottom - annotationsToolBar.height - annotationsToolBar.bottomPadding;
-                        
-                        return Math.max(minY, Math.min(dprRound(v), maxY));
+                        const v = SelectionEditor.selection.verticalCenter - annotationsToolBar.height / 2
+                        const minY = annotationsToolBar.bounds.top + 8
+                        const maxY = Math.max(minY, annotationsToolBar.bounds.bottom - annotationsToolBar.height - 8)
+                        return Math.max(minY, Math.min(dprRound(v), maxY))
                     }
                     when: screensRectItem.allowToolbars && !annotationsToolBar.rememberPosition
                     restoreMode: Binding.RestoreNone
-                }
-
-                // Exists purely for cosmetic reasons to make the border of
-                // optionsToolBar that meets annotationsToolBar look better
-                Rectangle {
-                    id: borderBg
-                    z: -1
-                    visible: otbLoader.visible
-                    opacity: otbLoader.opacity
-                    parent: annotationsToolBar
-                    x: otbLoader.x + annotationsToolBar.backgroundBorderWidth
-                    y: (otbLoader.valignment & Qt.AlignTop)
-                        && !SelectionEditor.selection.empty
-                        ? otbLoader.y + otbLoader.height : otbLoader.y
-                    width: otbLoader.width - annotationsToolBar.backgroundBorderWidth * 2
-                    height: dprRound(1)
-                    color: annotationsToolBar.solidBackgroundColor
                 }
 
                 HoverHandler {
@@ -903,28 +931,39 @@ MouseArea {
                 AnimatedLoader {
                     id: otbLoader
                     parent: annotationsToolBar
-                    readonly property int valignment: {
-                        if ((annotationsToolBar.valignment & Qt.AlignBottom) || SelectionEditor.selection.empty) {
-                            return Qt.AlignBottom
+                    animationDuration: Settings.reduceUiMotion ? 0 : 150
+                    readonly property bool optionsOnRight: {
+                        const rightOk = atbLoader.x + annotationsToolBar.width + 8 + width <= annotationsToolBar.bounds.right - 8
+                        const leftOk = atbLoader.x - 8 - width >= annotationsToolBar.bounds.left + 8
+                        if (annotationsToolBar.placeOnRight) {
+                            return rightOk || !leftOk
                         }
-                        const spaceAbove = atbLoader.y - annotationsToolBar.bounds.top
-                        const neededSpace = height + annotationsToolBar.bottomPadding
-                        return spaceAbove >= neededSpace ? Qt.AlignTop : Qt.AlignBottom
+                        return !leftOk && rightOk
                     }
                     x: {
-                        let targetX = annotationsContents.x
+                        if (SelectionEditor.selection.empty) {
+                            let targetX = annotationsContents.x
+                            const checkedButton = annotationsContents.checkedButton
+                            if (checkedButton) {
+                                targetX += checkedButton.x + (checkedButton.width - width) / 2
+                            }
+                            return Math.max(0, Math.min(contextWindow.dprRound(targetX), parent.width - width))
+                        }
+                        return optionsOnRight ? annotationsToolBar.width + 8 : -width - 8
+                    }
+                    y: {
+                        if (SelectionEditor.selection.empty) {
+                            return annotationsToolBar.height + 8
+                        }
+                        let targetY = annotationsContents.y
                         const checkedButton = annotationsContents.checkedButton
                         if (checkedButton) {
-                            targetX += checkedButton.x + (checkedButton.width - width) / 2
+                            targetY += checkedButton.y + (checkedButton.height - height) / 2
                         }
-                        return Math.max(0, // min value
-                                Math.min(contextWindow.dprRound(targetX),
-                                        parent.width - width)) // max value
+                        const minY = annotationsToolBar.bounds.top + 8 - atbLoader.y
+                        const maxY = Math.max(minY, annotationsToolBar.bounds.bottom - 8 - height - atbLoader.y)
+                        return Math.max(minY, Math.min(contextWindow.dprRound(targetY), maxY))
                     }
-                    y: (otbLoader.valignment & Qt.AlignTop)
-                        && !SelectionEditor.selection.empty
-                        ? -otbLoader.height + borderBg.height
-                        : otbLoader.height - borderBg.height
                     state: if (root.document?.tool.options !== AnnotationTool.NoOptions
                                 || (root.document?.tool.type === AnnotationTool.SelectTool
                                     && root.document?.selectedItem.options !== AnnotationTool.NoOptions)
@@ -934,6 +973,8 @@ MouseArea {
                         return "inactive"
                     }
                     sourceComponent: FloatingToolBar {
+                        radius: Math.min(width, height) / 2
+                        visionSourceItem: !SpectacleCore.videoMode ? annotationsLoader.item : null
                         focusPolicy: Qt.NoFocus
                         contentItem: AnnotationOptionsToolBarContents {
                             editorDocument: SpectacleCore.annotationDocument
@@ -941,10 +982,6 @@ MouseArea {
                             displayMode: QQC.AbstractButton.IconOnly
                             buttonFocusPolicy: Qt.NoFocus
                         }
-                        topLeftRadius: ((otbLoader.valignment & Qt.AlignBottom) || SelectionEditor.selection.empty) && otbLoader.x >= 0 ? 0 : radius
-                        topRightRadius: ((otbLoader.valignment & Qt.AlignBottom) || SelectionEditor.selection.empty) && otbLoader.x + width <= annotationsToolBar.width ? 0 : radius
-                        bottomLeftRadius: (otbLoader.valignment & Qt.AlignTop) && !SelectionEditor.selection.empty && otbLoader.x >= 0 ? 0 : radius
-                        bottomRightRadius: (otbLoader.valignment & Qt.AlignTop) && !SelectionEditor.selection.empty && otbLoader.x + width <= annotationsToolBar.width ? 0 : radius
                     }
                 }
             }
@@ -958,6 +995,8 @@ MouseArea {
             active: visible
             sourceComponent: FloatingToolBar {
                 id: toolBar
+                radius: Math.min(width, height) / 2
+                visionSourceItem: !SpectacleCore.videoMode ? annotationsLoader.item : null
                 property bool rememberPosition: false
                 property alias dragging: dragHandler.active
 
@@ -1019,11 +1058,17 @@ MouseArea {
                 opacity: screensRectItem.allowToolbars && Geometry.rectIntersects(ftbLoader.rect, root.viewportRect)
                 Behavior on opacity {
                     NumberAnimation {
-                        duration: Settings.reduceUiMotion ? 0 : Kirigami.Units.longDuration
+                        duration: Settings.reduceUiMotion ? 0 : 150
                         easing.type: Easing.OutCubic
                     }
                 }
-                layer.enabled: GraphicsInfo.api !== GraphicsInfo.Software // Software layers can lose rounded alpha.
+                scale: opacity > 0 ? 1.0 : 0.97
+                Behavior on scale {
+                    NumberAnimation {
+                        duration: Settings.reduceUiMotion ? 0 : 150
+                        easing.type: Easing.OutCubic
+                    }
+                }
                 focusPolicy: Qt.NoFocus
                 contentItem: Loader {
                     sourceComponent: SpectacleCore.videoMode ? videoToolBarComponent : imageFinalizerToolBarComponent

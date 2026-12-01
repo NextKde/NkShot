@@ -29,6 +29,14 @@ Grid {
     property int displayMode: QQC.AbstractButton.TextBesideIcon
     property int buttonFocusPolicy: Qt.StrongFocus
     readonly property bool mirrored: effectiveLayoutDirection === Qt.RightToLeft
+    readonly property bool visionHud: {
+        for (let p = root.parent; p; p = p.parent) {
+            if (p.visionSourceItem !== undefined) {
+                return p.visionSourceItem !== null
+            }
+        }
+        return false
+    }
 
     clip: childrenRect.width > width || childrenRect.height > height
     spacing: Kirigami.Units.mediumSpacing
@@ -59,23 +67,107 @@ Grid {
     }
 
     component PropertyCheckBox: Kos.KosCheckBox {
+        id: propertyCheckBox
         implicitHeight: QmlUtils.toolbarButtonHeight
         implicitWidth: root.verticalLayout ? Math.max(96, implicitContentWidth + leftPadding + rightPadding) : implicitContentWidth + leftPadding + rightPadding
+        indicator: Rectangle {
+            implicitWidth: 20
+            implicitHeight: 20
+            x: propertyCheckBox.leftPadding
+            y: (propertyCheckBox.height - height) / 2
+            radius: 6
+            color: propertyCheckBox.checked ? Kos.AppTheme.accent
+                : (root.visionHud ? Qt.rgba(1, 1, 1, 0.14) : Kos.AppTheme.fieldSurface)
+            border.width: propertyCheckBox.activeFocus ? 2 : 1
+            border.color: propertyCheckBox.checked || propertyCheckBox.activeFocus ? Kos.AppTheme.accent
+                : (root.visionHud ? Qt.rgba(1, 1, 1, 0.28) : Kos.AppTheme.borderHover)
+            Text {
+                anchors.centerIn: parent
+                text: propertyCheckBox.checkState === Qt.PartiallyChecked ? "−" : "✓"
+                visible: propertyCheckBox.checkState !== Qt.Unchecked
+                color: Kos.AppTheme.accentText
+                font.pixelSize: 14
+            }
+        }
+        contentItem: QQC.Label {
+            text: propertyCheckBox.text
+            font: propertyCheckBox.font
+            leftPadding: propertyCheckBox.indicator.width + propertyCheckBox.spacing
+            verticalAlignment: Text.AlignVCenter
+            color: propertyCheckBox.enabled
+                ? (root.visionHud ? "#F5F7FA" : Kos.AppTheme.paletteText)
+                : (root.visionHud ? Qt.rgba(1, 1, 1, 0.36) : Kos.AppTheme.disabledText)
+            elide: Text.ElideRight
+        }
     }
 
     component PropertySpinBox: QQC.SpinBox {
+        id: propertySpinBox
         implicitHeight: QmlUtils.toolbarButtonHeight
+        leftPadding: down.indicator ? down.indicator.width + 4 : 26
+        rightPadding: up.indicator ? up.indicator.width + 4 : 26
         Kirigami.Theme.inherit: false
-        Kirigami.Theme.textColor: Kos.AppTheme.paletteText
-        Kirigami.Theme.backgroundColor: Kos.AppTheme.fieldSurface
-        background: Kos.KosSurface {
-            fillColor: Kos.AppTheme.fieldSurface
-            strokeColor: parent.activeFocus ? Kos.AppTheme.accent : Kos.AppTheme.border
-            strokeWidth: 1
+        Kirigami.Theme.textColor: root.visionHud ? "#F5F7FA" : Kos.AppTheme.paletteText
+        Kirigami.Theme.backgroundColor: root.visionHud ? Qt.rgba(1, 1, 1, 0.12) : Kos.AppTheme.fieldSurface
+        palette.text: root.visionHud ? "#F5F7FA" : Kos.AppTheme.paletteText
+        palette.buttonText: root.visionHud ? "#F5F7FA" : Kos.AppTheme.paletteText
+        palette.windowText: root.visionHud ? "#F5F7FA" : Kos.AppTheme.paletteText
+        down.indicator: Rectangle {
+            x: 2
+            y: 2
+            width: propertySpinBox.height - 4
+            height: propertySpinBox.height - 4
             radius: 6
-            elevation: 0
-            showInnerHighlight: false
+            color: propertySpinBox.down.pressed
+                ? (root.visionHud ? Qt.rgba(1, 1, 1, 0.22) : Qt.alpha(Kos.AppTheme.paletteText, 0.14))
+                : propertySpinBox.down.hovered
+                    ? (root.visionHud ? Qt.rgba(1, 1, 1, 0.14) : Qt.alpha(Kos.AppTheme.paletteText, 0.08))
+                    : "transparent"
+            QQC.Label {
+                anchors.centerIn: parent
+                text: "−"
+                font.pixelSize: 14
+                font.weight: Font.Medium
+                color: propertySpinBox.enabled && propertySpinBox.value > propertySpinBox.from
+                    ? (root.visionHud ? "#F5F7FA" : Kos.AppTheme.paletteText)
+                    : (root.visionHud ? Qt.rgba(1, 1, 1, 0.36) : Kos.AppTheme.disabledText)
+            }
         }
+        up.indicator: Rectangle {
+            x: propertySpinBox.width - width - 2
+            y: 2
+            width: propertySpinBox.height - 4
+            height: propertySpinBox.height - 4
+            radius: 6
+            color: propertySpinBox.up.pressed
+                ? (root.visionHud ? Qt.rgba(1, 1, 1, 0.22) : Qt.alpha(Kos.AppTheme.paletteText, 0.14))
+                : propertySpinBox.up.hovered
+                    ? (root.visionHud ? Qt.rgba(1, 1, 1, 0.14) : Qt.alpha(Kos.AppTheme.paletteText, 0.08))
+                    : "transparent"
+            QQC.Label {
+                anchors.centerIn: parent
+                text: "+"
+                font.pixelSize: 14
+                font.weight: Font.Medium
+                color: propertySpinBox.enabled && propertySpinBox.value < propertySpinBox.to
+                    ? (root.visionHud ? "#F5F7FA" : Kos.AppTheme.paletteText)
+                    : (root.visionHud ? Qt.rgba(1, 1, 1, 0.36) : Kos.AppTheme.disabledText)
+            }
+        }
+        background: Rectangle {
+            radius: 8
+            color: root.visionHud ? Qt.rgba(1, 1, 1, 0.12) : Kos.AppTheme.fieldSurface
+            border.width: 1
+            border.color: propertySpinBox.activeFocus ? Kos.AppTheme.accent
+                : (root.visionHud ? Qt.rgba(1, 1, 1, 0.22) : Kos.AppTheme.border)
+        }
+    }
+
+    component OptionSeparator: Rectangle {
+        implicitWidth: root.verticalLayout ? Math.max(strokeLoader.width, fillLoader.width, strengthLoader.width, fontLoader.width, numberLoader.width) : 1
+        implicitHeight: root.verticalLayout ? 1 : 16
+        radius: 0.5
+        color: root.visionHud ? Qt.rgba(1, 1, 1, 0.20) : Kos.AppTheme.border
     }
 
     Loader { // stroke
@@ -178,11 +270,8 @@ Grid {
         }
     }
 
-    QQC.ToolSeparator {
-        orientation: root.verticalLayout ? Qt.Horizontal : Qt.Vertical
-        visible: strokeLoader.visible && (root.options & ~AnnotationTool.StrokeOption) > AnnotationTool.StrokeOption
-        height: root.verticalLayout ? 1 : QmlUtils.iconTextButtonHeight
-        width: root.verticalLayout ? Math.max(strokeLoader.width, fillLoader.width, strengthLoader.width, fontLoader.width, numberLoader.width) : implicitWidth
+    OptionSeparator {
+        visible: strokeLoader.visible && (fillLoader.visible || strengthLoader.visible || fontLoader.visible || numberLoader.visible || shadowCheckBox.visible)
     }
 
     Loader { // fill
@@ -226,11 +315,8 @@ Grid {
         }
     }
 
-    QQC.ToolSeparator {
-        orientation: root.verticalLayout ? Qt.Horizontal : Qt.Vertical
-        visible: fillLoader.visible && (root.options & ~AnnotationTool.FillOption) > AnnotationTool.FillOption
-        height: root.verticalLayout ? 1 : QmlUtils.iconTextButtonHeight
-        width: root.verticalLayout ? Math.max(strokeLoader.width, fillLoader.width, strengthLoader.width, fontLoader.width, numberLoader.width) : implicitWidth
+    OptionSeparator {
+        visible: fillLoader.visible && (strengthLoader.visible || fontLoader.visible || numberLoader.visible || shadowCheckBox.visible)
     }
 
     Loader { // strength
@@ -245,39 +331,40 @@ Grid {
             QQC.Label {
                 width: root.rounded(implicitWidth)
                 anchors.verticalCenter: parent.verticalCenter
+                color: root.visionHud ? "#F5F7FA" : Kos.AppTheme.paletteText
                 text: i18nc("@label:slider strength of effect", "Strength:")
             }
 
-            QQC.Slider {
+            PopupSlider {
                 id: slider
                 readonly property real strength: root.useSelectionOptions ? root.selectedItem.strength : root.tool.strength
                 anchors.verticalCenter: parent.verticalCenter
-                function setStrength() {
-                    if (root.useSelectionOptions && root.selectedItem.strength !== slider.value) {
-                        root.selectedItem.strength = slider.value
+                materialForm: false
+                implicitWidth: 140
+                implicitHeight: QmlUtils.toolbarButtonHeight
+                value: strength
+                wheelStep: 0.05
+                appearanceMode: root.visionHud ? "dark" : (Kos.AppTheme.dark ? "dark" : "light")
+                trackColor: root.visionHud ? Qt.rgba(1, 1, 1, 0.22) : Kos.AppTheme.controlBackground
+                function setStrength(nextValue) {
+                    if (root.useSelectionOptions && root.selectedItem.strength !== nextValue) {
+                        root.selectedItem.strength = nextValue
                         commitChangesTimer.restart()
-                    } else {
-                        root.tool.strength = slider.value
+                    } else if (root.tool.strength !== nextValue) {
+                        root.tool.strength = nextValue
                     }
                 }
-                height: root.verticalLayout ? 1 : QmlUtils.iconTextButtonHeight
-        width: root.verticalLayout ? Math.max(strokeLoader.width, fillLoader.width, strengthLoader.width, fontLoader.width, numberLoader.width) : implicitWidth
-                from: 0
-                to: 1
-                value: strength
+                onPreviewChanged: nextValue => setStrength(nextValue)
+                onCommitRequested: nextValue => setStrength(nextValue)
                 QQC.ToolTip.text: i18nc("@info:tooltip", "The strength of the effect.")
-                QQC.ToolTip.visible: hovered
+                QQC.ToolTip.visible: _hovered
                 QQC.ToolTip.delay: Kirigami.Units.toolTipDelay
-                onMoved: setStrength()
             }
         }
     }
 
-    QQC.ToolSeparator {
-        orientation: root.verticalLayout ? Qt.Horizontal : Qt.Vertical
-        visible: strengthLoader.visible && (root.options & ~AnnotationTool.StrengthOption) > AnnotationTool.StrengthOption
-        height: root.verticalLayout ? 1 : QmlUtils.iconTextButtonHeight
-        width: root.verticalLayout ? Math.max(strokeLoader.width, fillLoader.width, strengthLoader.width, fontLoader.width, numberLoader.width) : implicitWidth
+    OptionSeparator {
+        visible: strengthLoader.visible && (fontLoader.visible || numberLoader.visible || shadowCheckBox.visible)
     }
 
     Loader { // font
@@ -339,11 +426,8 @@ Grid {
         }
     }
 
-    QQC.ToolSeparator {
-        orientation: root.verticalLayout ? Qt.Horizontal : Qt.Vertical
-        visible: fontLoader.visible && (root.options & ~AnnotationTool.FontOption) > AnnotationTool.FontOption
-        height: root.verticalLayout ? 1 : QmlUtils.iconTextButtonHeight
-        width: root.verticalLayout ? Math.max(strokeLoader.width, fillLoader.width, strengthLoader.width, fontLoader.width, numberLoader.width) : implicitWidth
+    OptionSeparator {
+        visible: fontLoader.visible && (numberLoader.visible || shadowCheckBox.visible)
     }
 
     Loader { // stroke
@@ -358,6 +442,7 @@ Grid {
                 rightPadding: root.mirrored ? parent.spacing : 0
                 width: root.rounded(implicitWidth)
                 anchors.verticalCenter: parent.verticalCenter
+                color: root.visionHud ? "#F5F7FA" : Kos.AppTheme.paletteText
                 text: i18n("Number:")
             }
 
@@ -395,11 +480,8 @@ Grid {
         }
     }
 
-    QQC.ToolSeparator {
-        orientation: root.verticalLayout ? Qt.Horizontal : Qt.Vertical
-        visible: numberLoader.visible && (root.options & ~AnnotationTool.NumberOption) > AnnotationTool.NumberOption
-        height: root.verticalLayout ? 1 : QmlUtils.iconTextButtonHeight
-        width: root.verticalLayout ? Math.max(strokeLoader.width, fillLoader.width, strengthLoader.width, fontLoader.width, numberLoader.width) : implicitWidth
+    OptionSeparator {
+        visible: numberLoader.visible && shadowCheckBox.visible
     }
 
     PropertyCheckBox {

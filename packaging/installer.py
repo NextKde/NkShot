@@ -289,24 +289,29 @@ def dependencies(work):
 
     version('cmake', 'cmake', '3.21.0', ['--version'])
     for tool, identifier in (('git', 'git'), ('pkg-config', 'pkg-config'),
-                             ('c++', 'cxx'), ('make', 'make')):
+                             ('c++', 'cxx')):
         if not shutil.which(tool):
             add(identifier, 'present')
+    has_ninja = bool(shutil.which('ninja'))
+    has_make = bool(shutil.which('make'))
+    if not (has_ninja or has_make):
+        add('make', 'present')
 
     if shutil.which('pkg-config'):
         if subprocess.run(['pkg-config', '--exists', 'tesseract'],
                           stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL).returncode:
             add('tesseract', 'present', name='libtesseract (OCR), via pkg-config')
 
-    if not all(shutil.which(x) for x in ('cmake', 'c++', 'make')):
+    if not all(shutil.which(x) for x in ('cmake', 'c++')) or not (has_ninja or has_make):
         return missing
 
+    generator = 'Ninja' if has_ninja else 'Unix Makefiles'
     probe = work / 'probe'
     probe.mkdir(parents=True, exist_ok=True)
     (probe / 'CMakeLists.txt').write_text(PROBE_CMAKE)
     (probe / 'main.cpp').write_text('#include <span>\nint main() { int values[1]{}; return std::span<int>(values)[0]; }\n')
     try:
-        run(['cmake', '-S', str(probe), '-B', str(probe / 'build'), '-G', 'Unix Makefiles'])
+        run(['cmake', '-S', str(probe), '-B', str(probe / 'build'), '-G', generator])
         run(['cmake', '--build', str(probe / 'build')])
     except Failure:
         add('cxx20', 'working configure and compile', 'probe failed', 'version_too_old',
@@ -501,10 +506,12 @@ def main():
                 fail('INTEGRITY_FAILED', 'Source revision mismatch.')
 
         progress('build')
-        run(['cmake', '-S', str(source), '-B', str(build), '-G', 'Unix Makefiles',
+        generator = 'Ninja' if shutil.which('ninja') else 'Unix Makefiles'
+        run(['cmake', '-S', str(source), '-B', str(build), '-G', generator,
              '-DCMAKE_BUILD_TYPE=Release', '-DCMAKE_INSTALL_LIBDIR=lib',
-             '-DBUILD_TESTING=OFF', '-DNKSHOT_ENABLE_UI_CAPTURE=OFF'], code='BUILD_FAILED')
-        run(['cmake', '--build', str(build), '--parallel', str(min(4, os.cpu_count() or 1))], code='BUILD_FAILED')
+             '-DBUILD_TESTING=OFF', '-DNKSHOT_ENABLE_UI_CAPTURE=OFF',
+             '-DNKSHOT_QML_CACHEGEN=OFF'], code='BUILD_FAILED')
+        run(['cmake', '--build', str(build), '--parallel', str(min(8, os.cpu_count() or 1))], code='BUILD_FAILED')
 
         progress('install')
         run(['cmake', '--install', str(build), '--prefix', str(payload)], code='INSTALL_FAILED')

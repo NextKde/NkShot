@@ -6,9 +6,13 @@ import QtQuick
 import org.kde.spectacle.private
 
 TtToolButton {
+    OptionsGlassMenu {
+        id: optionsMenu
+    }
+    property alias menu: optionsMenu
     symbol: "configure"
     text: i18nc("@action", "Options")
-    down: pressed || OptionsMenu.visible
+    down: pressed || menu.visible
     Accessible.role: Accessible.ButtonMenu
-    onPressed: OptionsMenu.popup(this)
+    onPressed: menu.popup(this)
 }

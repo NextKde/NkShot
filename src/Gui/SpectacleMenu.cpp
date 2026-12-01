@@ -3,6 +3,7 @@
  */
 
 #include "SpectacleMenu.h"
+#include "CaptureWindow.h"
 #include "WidgetWindowUtils.h"
 #include <QQuickItem>
 #include <QQuickWindow>
@@ -53,6 +54,58 @@ void SpectacleMenu::popup(QQuickItem *item)
         point.setX(point.x() - sizeHint.width() + item->width());
     }
     setWidgetTransientParent(this, itemWindow);
+    const bool isCaptureHud = qobject_cast<CaptureWindow *>(itemWindow) != nullptr;
+    if (isCaptureHud) {
+        setStyleSheet(QStringLiteral(R"(
+            QMenu {
+                background-color: rgba(26, 28, 34, 232);
+                border: 1px solid rgba(255, 255, 255, 46);
+                border-radius: 14px;
+                padding: 6px;
+                color: #F5F7FA;
+            }
+            QMenu::item {
+                padding: 6px 12px;
+                border-radius: 8px;
+                color: #F5F7FA;
+                background-color: transparent;
+            }
+            QMenu::item:selected {
+                background-color: rgba(255, 255, 255, 40);
+                color: #FFFFFF;
+            }
+            QMenu::item:disabled {
+                color: rgba(255, 255, 255, 96);
+            }
+            QMenu::separator {
+                height: 1px;
+                background: rgba(255, 255, 255, 38);
+                margin: 4px 8px;
+            }
+            QMenu QWidget {
+                background: transparent;
+                color: #F5F7FA;
+            }
+            QMenu QLabel {
+                color: #F5F7FA;
+                background: transparent;
+            }
+            QMenu QCheckBox {
+                color: #F5F7FA;
+                spacing: 6px;
+            }
+            QMenu QSpinBox {
+                background-color: rgba(255, 255, 255, 30);
+                border: 1px solid rgba(255, 255, 255, 56);
+                border-radius: 6px;
+                padding: 2px 6px;
+                color: #F5F7FA;
+                selection-background-color: rgba(255, 255, 255, 64);
+            }
+        )"));
+    } else if (!styleSheet().isEmpty()) {
+        setStyleSheet(QString());
+    }
     // Workaround same as plasma to have click anywhereto close the menu
     QTimer::singleShot(0, this, [this, itemWindow, point]() {
         if (itemWindow->mouseGrabberItem()) {

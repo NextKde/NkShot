@@ -13,11 +13,16 @@ T.Pane {
     id: root
     // Stable semantic API for joined toolbars, independent of background type.
     readonly property real backgroundBorderWidth: contextWindow.dprRound(1)
-    readonly property color solidBackgroundColor: Kos.AppTheme.contentSecondaryBackground
-    palette.window: Kos.AppTheme.contentSecondaryBackground
-    palette.windowText: Kos.AppTheme.paletteText
-    palette.text: Kos.AppTheme.paletteText
-    palette.buttonText: Kos.AppTheme.paletteText
+    readonly property color solidBackgroundColor: visionSourceItem !== null
+        ? Qt.rgba(30 / 255, 32 / 255, 38 / 255, 0.92)
+        : Kos.AppTheme.contentSecondaryBackground
+    palette.window: solidBackgroundColor
+    palette.windowText: visionSourceItem !== null ? "#F5F7FA" : Kos.AppTheme.paletteText
+    palette.text: visionSourceItem !== null ? "#F5F7FA" : Kos.AppTheme.paletteText
+    palette.buttonText: visionSourceItem !== null ? "#F5F7FA" : Kos.AppTheme.paletteText
+    Kirigami.Theme.inherit: visionSourceItem === null
+    Kirigami.Theme.textColor: visionSourceItem !== null ? "#F5F7FA" : Kos.AppTheme.paletteText
+    Kirigami.Theme.disabledTextColor: visionSourceItem !== null ? Qt.rgba(1, 1, 1, 0.36) : Kos.AppTheme.disabledText
     palette.button: Kos.AppTheme.controlBackground
     palette.base: Kos.AppTheme.contentBackground
     palette.light: Kos.AppTheme.border
@@ -31,6 +36,7 @@ T.Pane {
     property real bottomRightRadius: radius
     property real backgroundColorOpacity: Kos.LiquidStyle.panelMaterialOpacity
     property Kos.LiquidBackdrop backdrop: Kos.LiquidStyle.backdropFor(root.Window.window)
+    property Item visionSourceItem: null
     readonly property bool uniformCorners: topLeftRadius === radius && topRightRadius === radius
         && bottomLeftRadius === radius && bottomRightRadius === radius
 
@@ -39,13 +45,20 @@ T.Pane {
     implicitHeight: Math.max(implicitBackgroundHeight + topInset + bottomInset,
                              contentHeight + topPadding + bottomPadding)
 
-    padding: Kirigami.Units.largeSpacing
-    spacing: Kirigami.Units.mediumSpacing
+    padding: 6
+    spacing: 4
 
     background: Item {
+        VisionGlass {
+            anchors.fill: parent
+            visible: root.uniformCorners && root.visionSourceItem !== null && GraphicsInfo.api !== GraphicsInfo.Software && Settings.useLiquidMaterial
+            sourceItem: root.visionSourceItem
+            radius: root.radius
+            reduceTransparency: !Settings.useLiquidMaterial
+        }
         Kos.LiquidPanelSurface {
             anchors.fill: parent
-            visible: root.uniformCorners && GraphicsInfo.api !== GraphicsInfo.Software && Settings.useLiquidMaterial
+            visible: root.uniformCorners && root.visionSourceItem === null && GraphicsInfo.api !== GraphicsInfo.Software && Settings.useLiquidMaterial
             backdrop: root.backdrop
             cornerRadius: root.radius
             materialOpacity: root.backgroundColorOpacity

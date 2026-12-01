@@ -19,6 +19,7 @@ ButtonGrid {
     property bool showUndoRedo: true
     property bool showNoneButton: false
     property alias checkedButton: toolGroup.checkedButton
+    readonly property bool extraMenuVisible: extraToolsMenu.visible
     property bool isFullscreenCapture: false
 
     function rounded(value) {
@@ -289,12 +290,18 @@ ButtonGrid {
                 height: visible ? implicitHeight : 0
                 text: i18nc("@action", "Pan image")
                 icon.name: "transform-browse"
-                icon.color: palette.buttonText
                 checkable: true
                 checked: root.toolType === AnnotationTool.NoTool
                 onTriggered: root.tool.type = AnnotationTool.NoTool
             }
-            QQC.MenuSeparator { visible: root.showNoneButton; height: visible ? implicitHeight : 0 }
+            QQC.MenuSeparator {
+                visible: root.showNoneButton
+                height: visible ? implicitHeight : 0
+                contentItem: Rectangle {
+                    implicitHeight: 1
+                    color: extraToolsMenu.visionHud ? Qt.rgba(1, 1, 1, 0.16) : Kos.AppTheme.border
+                }
+            }
             ExtraMenuItem {
                 objectName: "nkshotExtraHighlighter"
                 text: i18nc("@action", "Highlighter")
@@ -325,7 +332,6 @@ ButtonGrid {
                 height: visible ? implicitHeight : 0
                 text: i18nc("@action", "Solid cover preset")
                 icon.name: "security-high"
-                icon.color: palette.buttonText
                 onTriggered: {
                     // A preset for the existing rectangle tool, not a destructive
                     // erase. Deselect first so configuring it cannot alter a mark.

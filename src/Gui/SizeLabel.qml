@@ -4,6 +4,7 @@
 
 import QtQuick
 import QtQuick.Templates as T
+import org.kde.kirigami as Kirigami
 import org.kde.spectacle.private
 
 T.Label {
@@ -15,11 +16,12 @@ T.Label {
         restoreMode: Binding.RestoreNone
     }
     textFormat: Text.PlainText
+    font.features: ({ "tnum": 1 })
     horizontalAlignment: Text.AlignHCenter
     verticalAlignment: Text.AlignVCenter
     elide: Text.ElideNone
     wrapMode: Text.NoWrap
-    color: palette.windowText
+    color: Kirigami.Theme.textColor
     background: Item { // Label implicit size is readonly, but you can still influence it via the background
         implicitWidth: contextWindow.dprRound(root.contentWidth + root.leftPadding + root.rightPadding)
         implicitHeight: contextWindow.dprRound(root.contentHeight + root.topPadding + root.bottomPadding)
