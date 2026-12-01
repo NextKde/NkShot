@@ -53,11 +53,25 @@ ButtonGrid {
     QQC.ToolTip {
         id: tooltip
         property T.AbstractButton target: null
+        readonly property Item visionSourceItem: {
+            for (let p = root.parent; p; p = p.parent) {
+                if (p.visionSourceItem !== undefined) {
+                    return p.visionSourceItem
+                }
+            }
+            return null
+        }
+        readonly property bool visionHud: visionSourceItem !== null
         function shouldShow(target: T.AbstractButton) : bool {
             return target && (target.hovered || target.pressed)
                 && target.display === QQC.ToolButton.IconOnly
         }
         parent: target || root
+        delay: 350
+        padding: 6
+        leftPadding: 10
+        rightPadding: 10
+        font.pixelSize: 12
         text: {
             let name = target?.text ?? ""
             if (root.essentialsOnly && target?.toolKey) name += " (" + target.toolKey + ")"
@@ -72,6 +86,38 @@ ButtonGrid {
             return `<html>${name}<br><font size="-1">${extraHelp}</font></html>`
         }
         visible: shouldShow(target)
+        contentItem: Text {
+            text: tooltip.text
+            font: tooltip.font
+            color: tooltip.visionHud || Kos.AppTheme.dark ? "#F5F7FA" : Kos.AppTheme.paletteText
+            wrapMode: Text.Wrap
+        }
+        background: Item {
+            Kos.LiquidOuterShadow {
+                anchors.fill: parent
+                visible: !tooltip.visionHud && Settings.useLiquidMaterial
+                radius: 10
+                shadowOpacity: Kos.AppTheme.dark ? 0.24 : 0.12
+                softness: 4
+                spread: 12
+                offset: Qt.vector2d(0, 1)
+            }
+            Kos.VisionGlass {
+                anchors.fill: parent
+                visible: tooltip.visionHud
+                sourceItem: tooltip.visionSourceItem
+                radius: 10
+                reduceTransparency: !Settings.useLiquidMaterial
+            }
+            Rectangle {
+                anchors.fill: parent
+                visible: !tooltip.visionHud
+                radius: 10
+                color: Kos.AppTheme.dark ? "#303034" : "#F0F0F1"
+                border.width: 1
+                border.color: Kos.AppTheme.border
+            }
+        }
         Binding on x {
             value: root.mirrored ?
                 -root.parent.leftPadding - tooltip.width
@@ -89,7 +135,7 @@ ButtonGrid {
 
     component ToolButton: TtToolButton {
         id: button
-        QQC.ToolTip.visible: false
+        showDefaultToolTip: false
         property string extraHelp: ""
         property bool secondary: false
         property bool needsBaseImage: false

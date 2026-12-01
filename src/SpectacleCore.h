@@ -146,6 +146,8 @@ public Q_SLOTS:
                            bool includeDecorations = Settings::includeDecorations(),
                            bool includeShadow = Settings::includeShadow());
     void cancelScreenshot();
+    void pinCaptureSelection(QScreen *preferredScreen = nullptr);
+    void startScrollCaptureFromOverlay();
     void showErrorMessage(const QString &message);
 
 Q_SIGNALS:

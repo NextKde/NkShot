@@ -46,6 +46,7 @@ var names = {
     "media-playback-pause": "pause",
     "media-playback-start": "play",
     "media-record": "recordingtape",
+    "nkshot-scroll-capture": "arrow_up_down",
     "pixelate": "square_grid_2x2",
     "security-high": "checkmark_shield",
     "transform-browse": "viewfinder",

@@ -15,6 +15,8 @@ QQC.ToolButton {
     // take their icon from an Action keep working: SymbolMap translates either
     // form.
     property string symbol: ""
+    property bool showDefaultToolTip: true
+    property string toolTipText: ""
     readonly property bool visionHud: {
         for (let p = root.parent; p; p = p.parent) {
             if (p.visionSourceItem !== undefined) {
@@ -23,17 +25,25 @@ QQC.ToolButton {
         }
         return false
     }
+    readonly property int effectiveIconSize: root.visionHud ? 18 : QmlUtils.toolbarIconSize
+    readonly property int effectiveButtonHeight: root.visionHud ? 34 : QmlUtils.toolbarButtonHeight
     readonly property color fgColor: !root.enabled
         ? (root.visionHud ? Qt.rgba(1, 1, 1, 0.36) : Kirigami.Theme.disabledTextColor)
         : (root.visionHud ? (root.checked ? "#1C1E24" : "#F5F7FA") : Kirigami.Theme.textColor)
     icon.color: root.fgColor
-    icon.width: QmlUtils.toolbarIconSize
-    icon.height: QmlUtils.toolbarIconSize
-    implicitHeight: QmlUtils.toolbarButtonHeight
-    topPadding: (height - Math.max(QmlUtils.toolbarIconSize, implicitContentHeight)) / 2
+    icon.width: root.effectiveIconSize
+    icon.height: root.effectiveIconSize
+    implicitHeight: root.effectiveButtonHeight
+    topPadding: (height - Math.max(root.effectiveIconSize, implicitContentHeight)) / 2
     bottomPadding: topPadding
-    leftPadding: display === QQC.ToolButton.IconOnly ? (height - QmlUtils.toolbarIconSize) / 2 : 8
+    leftPadding: display === QQC.ToolButton.IconOnly ? (height - root.effectiveIconSize) / 2 : (root.visionHud ? 12 : 8)
     rightPadding: leftPadding
+    Binding {
+        target: root
+        property: "font.pixelSize"
+        value: 14
+        when: root.visionHud
+    }
     width: display === QQC.ToolButton.IconOnly ? height : implicitWidth
     // Keep actions, accessibility and keyboard focus native. Only the
     // surrounding capsule is custom drawn.
@@ -65,11 +75,20 @@ QQC.ToolButton {
         display: root.display
         spacing: Kirigami.Units.smallSpacing
         color: root.fgColor
-        iconSize: QmlUtils.toolbarIconSize
+        iconSize: root.effectiveIconSize
         mirrored: root.mirrored
         font: root.font
     }
-    QQC.ToolTip.text: text
-    QQC.ToolTip.visible: (hovered || pressed) && display === QQC.ToolButton.IconOnly
-    QQC.ToolTip.delay: Kirigami.Units.toolTipDelay
+    Kos.KosToolTip {
+        target: root
+        text: root.toolTipText.length > 0 ? root.toolTipText : root.text
+        when: root.showDefaultToolTip && root.display === QQC.ToolButton.IconOnly
+        hovered: root.hovered
+        showOnFocus: false
+        darkAppearance: root.visionHud ? true : Kos.AppTheme.dark
+        reduceTransparency: !Settings.useLiquidMaterial
+        delay: 350
+        font.pixelSize: 12
+        cornerRadius: 10
+    }
 }

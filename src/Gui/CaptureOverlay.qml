@@ -88,10 +88,10 @@ MouseArea {
         id: toolButton
         property bool primaryAction: false
         property string symbol: ""
-        readonly property real iconSize: 15
+        readonly property real iconSize: 18
         readonly property bool iconOnly: display === QQC.AbstractButton.IconOnly
         readonly property color textColor: !enabled ? Qt.rgba(1, 1, 1, 0.36) : "#FFFFFF"
-        implicitHeight: Math.max(30, QmlUtils.toolbarButtonHeight)
+        implicitHeight: 34
         focusPolicy: Qt.NoFocus
         display: QQC.AbstractButton.TextBesideIcon
         implicitWidth: iconOnly ? implicitHeight
@@ -100,12 +100,13 @@ MouseArea {
         width: iconOnly ? height : implicitWidth
         topPadding: (height - Math.max(iconSize, implicitContentHeight)) / 2
         bottomPadding: topPadding
-        leftPadding: iconOnly ? (height - iconSize) / 2 : 14
+        leftPadding: iconOnly ? (height - iconSize) / 2 : 15
         rightPadding: leftPadding
         icon.width: iconSize
         icon.height: iconSize
         icon.color: textColor
         palette.buttonText: textColor
+        font.pixelSize: 14
         font.weight: primaryAction ? Font.DemiBold : Font.Medium
         background: Rectangle {
             radius: height / 2
@@ -132,9 +133,18 @@ MouseArea {
             color: toolButton.textColor
             iconSize: toolButton.iconSize
         }
-        QQC.ToolTip.text: text
-        QQC.ToolTip.visible: (hovered || pressed) && iconOnly
-        QQC.ToolTip.delay: Kirigami.Units.toolTipDelay
+        Kos.KosToolTip {
+            target: toolButton
+            text: toolButton.text
+            when: toolButton.iconOnly
+            hovered: toolButton.hovered
+            showOnFocus: false
+            darkAppearance: true
+            reduceTransparency: !Settings.useLiquidMaterial
+            delay: 350
+            font.pixelSize: 12
+            cornerRadius: 10
+        }
     }
     component CaptureMenuItem: GlassMenuItem {}
     component CaptureMenu: GlassMenu { visionHud: true }
@@ -148,6 +158,8 @@ MouseArea {
 
     Shape {
         id: selectionOverlay
+        readonly property real idleDimOpacity: 0.42
+        readonly property real selectedDimOpacity: 0.58
         anchors.fill: parent
         // Clip the full selection path at screen edges, without rounding each screen's intersection.
         clip: true
@@ -159,9 +171,9 @@ MouseArea {
                                      || root.document.undoStackDepth > 0))) {
             return 0
         } else if (SelectionEditor.selection.empty) {
-            return 0.25
+            return idleDimOpacity
         } else {
-            return 0.5
+            return selectedDimOpacity
         }
         LayoutMirroring.enabled: false
         Behavior on opacity {
@@ -195,7 +207,7 @@ MouseArea {
     AnimatedLoader {
         anchors.centerIn: parent
         visible: opacity > 0 && !SpectacleCore.videoPlatform.isRecording
-        state: selectionOverlay.opacity === 0.25 ? "active" : "inactive"
+        state: selectionOverlay.opacity === selectionOverlay.idleDimOpacity ? "active" : "inactive"
         animationDuration: Settings.reduceUiMotion ? 0 : 150
         scale: state === "active" ? 1.0 : 0.96
         Behavior on scale {
@@ -206,8 +218,8 @@ MouseArea {
         }
         sourceComponent: Item {
             id: cropToolHelp
-            implicitWidth: helpRow.implicitWidth + 32
-            implicitHeight: Math.max(34, helpRow.implicitHeight + 16)
+            implicitWidth: helpRow.implicitWidth + 36
+            implicitHeight: Math.max(36, helpRow.implicitHeight + 16)
 
             Kos.VisionGlass {
                 anchors.fill: parent
@@ -222,13 +234,13 @@ MouseArea {
                 spacing: 8
                 SymbolLabel {
                     symbol: "transform-crop"
-                    iconSize: 14
+                    iconSize: 16
                     color: "#F5F7FA"
                 }
                 QQC.Label {
                     text: i18nc("@info basic crop tool explanation", "Click and drag to make a selection.")
                     textFormat: Text.PlainText
-                    font.pixelSize: 13
+                    font.pixelSize: 14
                     font.weight: Font.Medium
                     color: "#F5F7FA"
                 }
@@ -659,14 +671,13 @@ MouseArea {
             id: imageMainToolBarComponent
             ButtonGrid {
                 spacing: 0
-                ToolBarSizeLabel {}
                 ToolButton {
-                    display: TtToolButton.TextBesideIcon
+                    display: QQC.AbstractButton.IconOnly
                     visible: action.enabled
                     action: AcceptAction {}
                 }
                 ToolButton {
-                    display: TtToolButton.TextBesideIcon
+                    display: QQC.AbstractButton.IconOnly
                     visible: action.enabled
                     action: CancelAction {}
                 }
@@ -695,6 +706,7 @@ MouseArea {
                 Item { implicitWidth: Kirigami.Units.mediumSpacing; implicitHeight: 1 }
                 ExportMenuButton {
                     focusPolicy: Qt.NoFocus
+                    display: QQC.AbstractButton.IconOnly
                 }
             }
         }
@@ -702,6 +714,14 @@ MouseArea {
             id: imageFinalizerToolBarComponent
             ButtonGrid {
                 spacing: 6
+                ToolButton {
+                    objectName: "nkshotCapturePin"
+                    visible: !SpectacleCore.videoMode
+                    display: QQC.AbstractButton.IconOnly
+                    symbol: "window-pin"
+                    text: i18nc("@action pin selection on screen", "Pin")
+                    onClicked: contextWindow.pinSelection()
+                }
                 ToolButton {
                     visible: action.enabled
                     display: QQC.AbstractButton.IconOnly
@@ -767,7 +787,7 @@ MouseArea {
                     objectName: "nkshotCaptureDone"
                     visible: action.enabled
                     primaryAction: true
-                    display: QQC.AbstractButton.TextBesideIcon
+                    display: QQC.AbstractButton.IconOnly
                     action: AcceptAction {}
                     text: i18nc("@action finish screenshot selection", "Done")
                 }
@@ -784,7 +804,7 @@ MouseArea {
                     action: RecordAction {}
                 }
                 ToolButton {
-                    display: TtToolButton.TextBesideIcon
+                    display: QQC.AbstractButton.IconOnly
                     visible: action.enabled
                     action: CancelAction {}
                 }

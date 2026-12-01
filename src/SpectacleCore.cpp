@@ -7,18 +7,20 @@
  */
 
 #include "SpectacleCore.h"
-#include "Gui/RecordingCountdownWindow.h"
 #include "CaptureModeModel.h"
 #include "CommandLineOptions.h"
 #include "Config.h"
 #include "ExportManager.h"
 #include "Geometry.h"
 #include "Gui/CaptureWindow.h"
+#include "Gui/InlineMessageModel.h"
+#include "Gui/PinnedImageWindow.h"
+#include "Gui/QuickNoteWindow.h"
+#include "Gui/RecordingCountdownWindow.h"
+#include "Gui/ScrollCaptureWindow.h"
 #include "Gui/Selection.h"
 #include "Gui/SelectionEditor.h"
 #include "Gui/SpectacleWindow.h"
-#include "Gui/InlineMessageModel.h"
-#include "Gui/QuickNoteWindow.h"
 #include "ImageMetaData.h"
 #include "OcrManager.h"
 #if WITH_X11
@@ -1248,6 +1250,64 @@ void SpectacleCore::cancelScreenshot()
     } else if (ViewerWindow::instance()) {
         Q_EMIT allDone();
     }
+}
+
+void SpectacleCore::pinCaptureSelection(QScreen *preferredScreen)
+{
+    if (m_videoMode) {
+        return;
+    }
+    auto *selectionEditor = SelectionEditor::instance();
+    QRectF selectionRect = selectionEditor->selection()->normalized();
+    if (selectionRect.isEmpty()) {
+        selectionRect = selectionEditor->screensRect();
+    }
+    if (!selectionRect.isEmpty()) {
+        m_annotationDocument->cropCanvas(selectionRect);
+    }
+    const QImage image = m_annotationDocument->renderToImage();
+    if (image.isNull()) {
+        return;
+    }
+    auto *pinned = new PinnedImageWindow(image, getQmlEngine());
+    if (pinned->status() != QQuickView::Ready) {
+        delete pinned;
+        return;
+    }
+    QScreen *targetScreen = preferredScreen ? preferredScreen : QGuiApplication::screenAt(selectionRect.center().toPoint());
+    if (targetScreen) {
+        pinned->setScreen(targetScreen);
+        const QRect avail = targetScreen->availableGeometry();
+        const QPoint desired = selectionRect.topLeft().toPoint();
+        const int maxX = qMax(avail.left(), avail.right() - pinned->width() + 1);
+        const int maxY = qMax(avail.top(), avail.bottom() - pinned->height() + 1);
+        pinned->setPosition(QPoint(qBound(avail.left(), desired.x(), maxX), qBound(avail.top(), desired.y(), maxY)));
+    }
+    ++m_captureEpoch;
+    pinned->show();
+    pinned->requestActivate();
+    QMetaObject::invokeMethod(this, &SpectacleCore::deleteWindows, Qt::QueuedConnection);
+}
+
+void SpectacleCore::startScrollCaptureFromOverlay()
+{
+    if (m_videoMode) {
+        return;
+    }
+    ++m_captureEpoch;
+    QMetaObject::invokeMethod(
+        this,
+        [this] {
+            auto *view = new ScrollCaptureWindow(getQmlEngine());
+            if (view->status() != QQuickView::Ready) {
+                delete view;
+                return;
+            }
+            view->show();
+            view->requestActivate();
+            deleteWindows();
+        },
+        Qt::QueuedConnection);
 }
 
 void SpectacleCore::showErrorMessage(const QString &message)

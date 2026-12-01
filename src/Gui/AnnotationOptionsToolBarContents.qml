@@ -143,8 +143,14 @@ Grid {
 
     component PropertyCheckBox: Kos.KosCheckBox {
         id: propertyCheckBox
-        implicitHeight: QmlUtils.toolbarButtonHeight
+        implicitHeight: root.visionHud ? 34 : QmlUtils.toolbarButtonHeight
         implicitWidth: root.verticalLayout ? Math.max(96, implicitContentWidth + leftPadding + rightPadding) : implicitContentWidth + leftPadding + rightPadding
+        Binding {
+            target: propertyCheckBox
+            property: "font.pixelSize"
+            value: 14
+            when: root.visionHud
+        }
         indicator: Rectangle {
             implicitWidth: 20
             implicitHeight: 20
@@ -177,8 +183,26 @@ Grid {
     }
 
     component PropertySpinBox: Kos.LiquidSpinBox {
-        implicitHeight: QmlUtils.toolbarButtonHeight
+        id: propertySpinBox
+        implicitHeight: root.visionHud ? 34 : QmlUtils.toolbarButtonHeight
         visionHud: root.visionHud
+        Binding {
+            target: propertySpinBox
+            property: "font.pixelSize"
+            value: 14
+            when: root.visionHud
+        }
+    }
+
+    component OptionLabel: QQC.Label {
+        id: optionLabel
+        color: root.visionHud ? "#F5F7FA" : Kos.AppTheme.paletteText
+        Binding {
+            target: optionLabel
+            property: "font.pixelSize"
+            value: 14
+            when: root.visionHud
+        }
     }
 
     component OptionSeparator: Rectangle {
@@ -235,9 +259,17 @@ Grid {
                 valueFromText: (text, locale) => {
                     return Number.fromLocaleString(locale, text.replace(/\D/g,''))
                 }
-                QQC.ToolTip.text: i18n("Stroke Width")
-                QQC.ToolTip.visible: hovered
-                QQC.ToolTip.delay: Kirigami.Units.toolTipDelay
+                Kos.KosToolTip {
+                    target: spinBox
+                    text: i18n("Stroke Width")
+                    hovered: spinBox.hovered
+                    showOnFocus: false
+                    darkAppearance: root.visionHud ? true : Kos.AppTheme.dark
+                    reduceTransparency: !Settings.useLiquidMaterial
+                    delay: 350
+                    font.pixelSize: 12
+                    cornerRadius: 10
+                }
                 // not using onValueModified because of https://bugreports.qt.io/browse/QTBUG-91281
                 /* When we change the value of the control, we set the corresponding property in the
                  * annotation tool or selected annotation (if we have a selected annotation).
@@ -269,12 +301,12 @@ Grid {
                 id: strokeColorBtn
                 anchors.verticalCenter: parent.verticalCenter
                 display: QQC.ToolButton.IconOnly
-                QQC.ToolTip.text: i18n("Stroke Color")
+                toolTipText: i18n("Stroke Color")
                 Rectangle { // should we use some kind of image provider instead?
                     id: colorRect
                     anchors.centerIn: parent
-                    width: Kirigami.Units.gridUnit
-                    height: Kirigami.Units.gridUnit
+                    width: root.visionHud ? 20 : Kirigami.Units.gridUnit
+                    height: width
                     radius: height / 2
                     color: root.useSelectionOptions ? root.selectedItem.strokeColor : root.tool.strokeColor
                     border.color: Qt.rgba(parent.palette.windowText.r,
@@ -313,12 +345,12 @@ Grid {
                 id: fillColorBtn
                 anchors.verticalCenter: parent.verticalCenter
                 display: QQC.ToolButton.IconOnly
-                QQC.ToolTip.text: i18n("Fill Color")
+                toolTipText: i18n("Fill Color")
                 Rectangle {
                     id: colorRect
                     anchors.centerIn: parent
-                    width: Kirigami.Units.gridUnit
-                    height: Kirigami.Units.gridUnit
+                    width: root.visionHud ? 20 : Kirigami.Units.gridUnit
+                    height: width
                     radius: height / 2
                     color: root.useSelectionOptions ? root.selectedItem.fillColor : root.tool.fillColor
                     border.color: Qt.rgba(parent.palette.windowText.r,
@@ -344,10 +376,9 @@ Grid {
             leftPadding: spacing
             rightPadding: spacing
 
-            QQC.Label {
+            OptionLabel {
                 width: root.rounded(implicitWidth)
                 anchors.verticalCenter: parent.verticalCenter
-                color: root.visionHud ? "#F5F7FA" : Kos.AppTheme.paletteText
                 text: i18nc("@label:slider strength of effect", "Strength:")
             }
 
@@ -357,7 +388,7 @@ Grid {
                 anchors.verticalCenter: parent.verticalCenter
                 materialForm: false
                 implicitWidth: 140
-                implicitHeight: QmlUtils.toolbarButtonHeight
+                implicitHeight: root.visionHud ? 34 : QmlUtils.toolbarButtonHeight
                 value: strength
                 wheelStep: 0.05
                 appearanceMode: root.visionHud ? "dark" : (Kos.AppTheme.dark ? "dark" : "light")
@@ -372,9 +403,17 @@ Grid {
                 }
                 onPreviewChanged: nextValue => setStrength(nextValue)
                 onCommitRequested: nextValue => setStrength(nextValue)
-                QQC.ToolTip.text: i18nc("@info:tooltip", "The strength of the effect.")
-                QQC.ToolTip.visible: _hovered
-                QQC.ToolTip.delay: Kirigami.Units.toolTipDelay
+                Kos.KosToolTip {
+                    target: slider
+                    text: i18nc("@info:tooltip", "The strength of the effect.")
+                    hovered: slider._hovered
+                    showOnFocus: false
+                    darkAppearance: root.visionHud ? true : Kos.AppTheme.dark
+                    reduceTransparency: !Settings.useLiquidMaterial
+                    delay: 350
+                    font.pixelSize: 12
+                    cornerRadius: 10
+                }
             }
         }
     }
@@ -390,12 +429,11 @@ Grid {
         sourceComponent: Row {
             spacing: root.spacing
 
-            QQC.Label {
+            OptionLabel {
                 leftPadding: root.mirrored ? 0 : parent.spacing
                 rightPadding: root.mirrored ? parent.spacing : 0
                 width: root.rounded(implicitWidth)
                 anchors.verticalCenter: parent.verticalCenter
-                color: root.visionHud ? "#F5F7FA" : Kos.AppTheme.paletteText
                 text: i18n("Font:")
             }
 
@@ -405,6 +443,7 @@ Grid {
                 implicitWidth: root.rounded(implicitContentWidth)
                 display: QQC.ToolButton.TextOnly
                 contentItem: QQC.Label {
+                    id: fontButtonLabel
                     readonly property font currentFont: root.useSelectionOptions ? root.selectedItem.font : root.tool.font
                     leftPadding: Kirigami.Units.mediumSpacing
                     rightPadding: leftPadding
@@ -413,6 +452,12 @@ Grid {
                         : (root.visionHud ? Qt.rgba(1, 1, 1, 0.36) : Kos.AppTheme.disabledText)
                     font.family: currentFont.family
                     font.styleName: currentFont.styleName
+                    Binding {
+                        target: fontButtonLabel
+                        property: "font.pixelSize"
+                        value: 14
+                        when: root.visionHud
+                    }
                     text: font.styleName !== "" ?
                         i18ncp("%2 font family, %3 font style name, %1 font point size", "%2 %3 %1pt", "%2 %3 %1pts", currentFont.pointSize, font.family, font.styleName) :
                         i18ncp("%2 font family %1 font point size", "%2 %1pt", "%2 %1pts", currentFont.pointSize, font.family)
@@ -428,12 +473,12 @@ Grid {
                 id: fontColorBtn
                 anchors.verticalCenter: parent.verticalCenter
                 display: QQC.ToolButton.IconOnly
-                QQC.ToolTip.text: i18n("Font Color")
+                toolTipText: i18n("Font Color")
                 Rectangle {
                     id: colorRect
                     anchors.centerIn: parent
-                    width: Kirigami.Units.gridUnit
-                    height: Kirigami.Units.gridUnit
+                    width: root.visionHud ? 20 : Kirigami.Units.gridUnit
+                    height: width
                     radius: height / 2
                     color: root.useSelectionOptions ? root.selectedItem.fontColor : root.tool.fontColor
                     border.color: Qt.rgba(parent.palette.windowText.r,
@@ -457,12 +502,11 @@ Grid {
         sourceComponent: Row {
             spacing: root.spacing
 
-            QQC.Label {
+            OptionLabel {
                 leftPadding: root.mirrored ? 0 : parent.spacing
                 rightPadding: root.mirrored ? parent.spacing : 0
                 width: root.rounded(implicitWidth)
                 anchors.verticalCenter: parent.verticalCenter
-                color: root.visionHud ? "#F5F7FA" : Kos.AppTheme.paletteText
                 text: i18n("Number:")
             }
 
@@ -482,9 +526,17 @@ Grid {
                 to: Math.max(999, number + 1)
                 stepSize: 1
                 value: number
-                QQC.ToolTip.text: i18n("Number for number annotations")
-                QQC.ToolTip.visible: hovered
-                QQC.ToolTip.delay: Kirigami.Units.toolTipDelay
+                Kos.KosToolTip {
+                    target: spinBox
+                    text: i18n("Number for number annotations")
+                    hovered: spinBox.hovered
+                    showOnFocus: false
+                    darkAppearance: root.visionHud ? true : Kos.AppTheme.dark
+                    reduceTransparency: !Settings.useLiquidMaterial
+                    delay: 350
+                    font.pixelSize: 12
+                    cornerRadius: 10
+                }
                 // not using onValueModified because of https://bugreports.qt.io/browse/QTBUG-91281
                 onValueChanged: Qt.callLater(setNumber)
                 Binding {
