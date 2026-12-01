@@ -209,7 +209,7 @@ MouseArea {
             implicitWidth: helpRow.implicitWidth + 32
             implicitHeight: Math.max(34, helpRow.implicitHeight + 16)
 
-            VisionGlass {
+            Kos.VisionGlass {
                 anchors.fill: parent
                 sourceItem: !SpectacleCore.videoMode ? annotationsLoader.item : null
                 radius: height / 2
@@ -330,6 +330,7 @@ MouseArea {
             menuVisible |= screenshotModeButton.menu.visible
             menuVisible |= RecordingModeMenu.visible || recordingModeButton.menu.visible
             menuVisible |= atbLoader.item?.extraMenuVisible ?? false
+            menuVisible |= atbLoader.item?.optionsPopoverVisible ?? false
             let pressed = SelectionEditor.dragLocation || annotationsLoader.item?.anyPressed
             return !SpectacleCore.videoPlatform.isRecording && !pressed
                 && (emptyHovered || !SelectionEditor.selection.empty || menuVisible)
@@ -811,6 +812,7 @@ MouseArea {
                     return spaceRight >= width + 18 || spaceRight >= spaceLeft
                 }
                 property alias dragging: dragHandler.active
+                readonly property bool optionsPopoverVisible: otbLoader.item?.contentItem?.hasOpenPopover ?? false
                 visible: opacity > 0
                 opacity: screensRectItem.allowToolbars && Geometry.rectIntersects(atbLoader.rect, root.viewportRect)
                 Behavior on opacity {

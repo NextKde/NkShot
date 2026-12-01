@@ -29,13 +29,88 @@ Grid {
     property int displayMode: QQC.AbstractButton.TextBesideIcon
     property int buttonFocusPolicy: Qt.StrongFocus
     readonly property bool mirrored: effectiveLayoutDirection === Qt.RightToLeft
-    readonly property bool visionHud: {
+    readonly property Item visionSourceItem: {
         for (let p = root.parent; p; p = p.parent) {
             if (p.visionSourceItem !== undefined) {
-                return p.visionSourceItem !== null
+                return p.visionSourceItem
             }
         }
-        return false
+        return null
+    }
+    readonly property bool visionHud: visionSourceItem !== null
+    readonly property bool hasOpenPopover: colorPopover.visible || fontPopover.visible
+
+    function currentColorForOption(option) {
+        if (option === AnnotationTool.StrokeOption) {
+            return root.useSelectionOptions ? root.selectedItem.strokeColor : root.tool.strokeColor
+        }
+        if (option === AnnotationTool.FillOption) {
+            return root.useSelectionOptions ? root.selectedItem.fillColor : root.tool.fillColor
+        }
+        if (option === AnnotationTool.FontOption) {
+            return root.useSelectionOptions ? root.selectedItem.fontColor : root.tool.fontColor
+        }
+        return "#FF3B30"
+    }
+
+    function applyColorForOption(option, newColor) {
+        const updateSelected = (setterTool, setterSelected) => {
+            if (root.tool.type === AnnotationTool.SelectTool) {
+                setterSelected(newColor)
+                commitChangesTimer.restart()
+            } else if (root.tool.type === AnnotationTool.TextTool
+                && (root.selectedItem.options & AnnotationTool.TextOption)) {
+                setterTool(newColor)
+                setterSelected(newColor)
+                commitChangesTimer.restart()
+            } else {
+                setterTool(newColor)
+            }
+        }
+        if (option === AnnotationTool.StrokeOption) {
+            updateSelected(c => { root.tool.strokeColor = c }, c => { root.selectedItem.strokeColor = c })
+        } else if (option === AnnotationTool.FillOption) {
+            updateSelected(c => { root.tool.fillColor = c }, c => { root.selectedItem.fillColor = c })
+        } else if (option === AnnotationTool.FontOption) {
+            updateSelected(c => { root.tool.fontColor = c }, c => { root.selectedItem.fontColor = c })
+        }
+    }
+
+    function openColorPopover(option, anchor) {
+        if (fontPopover.visible) {
+            fontPopover.close()
+        }
+        colorPopover.activeOption = option
+        colorPopover.selectedColor = currentColorForOption(option)
+        const pos = anchor.mapToItem(root, 0, anchor.height + 6)
+        colorPopover.x = Math.round(pos.x + anchor.width / 2 - colorPopover.width / 2)
+        colorPopover.y = Math.round(pos.y)
+        colorPopover.open()
+    }
+
+    function applySelectedFont(newFont) {
+        if (root.tool.type === AnnotationTool.SelectTool) {
+            root.selectedItem.font = newFont
+            commitChangesTimer.restart()
+        } else if (root.tool.type === AnnotationTool.TextTool
+            && (root.selectedItem.options & AnnotationTool.TextOption)) {
+            root.tool.font = newFont
+            root.selectedItem.font = newFont
+            commitChangesTimer.restart()
+        } else {
+            root.tool.font = newFont
+        }
+    }
+
+    function openFontPopover(anchor) {
+        if (colorPopover.visible) {
+            colorPopover.close()
+        }
+        fontPopover.selectedFont = root.useSelectionOptions ? root.selectedItem.font : root.tool.font
+        const pos = anchor.mapToItem(root, 0, anchor.height + 6)
+        fontPopover.x = Math.round(pos.x + anchor.width / 2 - fontPopover.width / 2)
+        fontPopover.y = Math.round(pos.y)
+        fontPopover.open()
     }
 
     clip: childrenRect.width > width || childrenRect.height > height
@@ -101,66 +176,9 @@ Grid {
         }
     }
 
-    component PropertySpinBox: QQC.SpinBox {
-        id: propertySpinBox
+    component PropertySpinBox: Kos.LiquidSpinBox {
         implicitHeight: QmlUtils.toolbarButtonHeight
-        leftPadding: down.indicator ? down.indicator.width + 4 : 26
-        rightPadding: up.indicator ? up.indicator.width + 4 : 26
-        Kirigami.Theme.inherit: false
-        Kirigami.Theme.textColor: root.visionHud ? "#F5F7FA" : Kos.AppTheme.paletteText
-        Kirigami.Theme.backgroundColor: root.visionHud ? Qt.rgba(1, 1, 1, 0.12) : Kos.AppTheme.fieldSurface
-        palette.text: root.visionHud ? "#F5F7FA" : Kos.AppTheme.paletteText
-        palette.buttonText: root.visionHud ? "#F5F7FA" : Kos.AppTheme.paletteText
-        palette.windowText: root.visionHud ? "#F5F7FA" : Kos.AppTheme.paletteText
-        down.indicator: Rectangle {
-            x: 2
-            y: 2
-            width: propertySpinBox.height - 4
-            height: propertySpinBox.height - 4
-            radius: 6
-            color: propertySpinBox.down.pressed
-                ? (root.visionHud ? Qt.rgba(1, 1, 1, 0.22) : Qt.alpha(Kos.AppTheme.paletteText, 0.14))
-                : propertySpinBox.down.hovered
-                    ? (root.visionHud ? Qt.rgba(1, 1, 1, 0.14) : Qt.alpha(Kos.AppTheme.paletteText, 0.08))
-                    : "transparent"
-            QQC.Label {
-                anchors.centerIn: parent
-                text: "−"
-                font.pixelSize: 14
-                font.weight: Font.Medium
-                color: propertySpinBox.enabled && propertySpinBox.value > propertySpinBox.from
-                    ? (root.visionHud ? "#F5F7FA" : Kos.AppTheme.paletteText)
-                    : (root.visionHud ? Qt.rgba(1, 1, 1, 0.36) : Kos.AppTheme.disabledText)
-            }
-        }
-        up.indicator: Rectangle {
-            x: propertySpinBox.width - width - 2
-            y: 2
-            width: propertySpinBox.height - 4
-            height: propertySpinBox.height - 4
-            radius: 6
-            color: propertySpinBox.up.pressed
-                ? (root.visionHud ? Qt.rgba(1, 1, 1, 0.22) : Qt.alpha(Kos.AppTheme.paletteText, 0.14))
-                : propertySpinBox.up.hovered
-                    ? (root.visionHud ? Qt.rgba(1, 1, 1, 0.14) : Qt.alpha(Kos.AppTheme.paletteText, 0.08))
-                    : "transparent"
-            QQC.Label {
-                anchors.centerIn: parent
-                text: "+"
-                font.pixelSize: 14
-                font.weight: Font.Medium
-                color: propertySpinBox.enabled && propertySpinBox.value < propertySpinBox.to
-                    ? (root.visionHud ? "#F5F7FA" : Kos.AppTheme.paletteText)
-                    : (root.visionHud ? Qt.rgba(1, 1, 1, 0.36) : Kos.AppTheme.disabledText)
-            }
-        }
-        background: Rectangle {
-            radius: 8
-            color: root.visionHud ? Qt.rgba(1, 1, 1, 0.12) : Kos.AppTheme.fieldSurface
-            border.width: 1
-            border.color: propertySpinBox.activeFocus ? Kos.AppTheme.accent
-                : (root.visionHud ? Qt.rgba(1, 1, 1, 0.22) : Kos.AppTheme.border)
-        }
+        visionHud: root.visionHud
     }
 
     component OptionSeparator: Rectangle {
@@ -248,6 +266,7 @@ Grid {
             }
 
             ToolButton {
+                id: strokeColorBtn
                 anchors.verticalCenter: parent.verticalCenter
                 display: QQC.ToolButton.IconOnly
                 QQC.ToolTip.text: i18n("Stroke Color")
@@ -263,9 +282,7 @@ Grid {
                                           parent.palette.windowText.b, 0.5)
                     border.width: 1
                 }
-                onClicked: {
-                    contextWindow.showColorDialog(AnnotationTool.StrokeOption)
-                }
+                onClicked: root.openColorPopover(AnnotationTool.StrokeOption, strokeColorBtn)
             }
         }
     }
@@ -293,6 +310,7 @@ Grid {
             }
 
             ToolButton {
+                id: fillColorBtn
                 anchors.verticalCenter: parent.verticalCenter
                 display: QQC.ToolButton.IconOnly
                 QQC.ToolTip.text: i18n("Fill Color")
@@ -308,9 +326,7 @@ Grid {
                                           parent.palette.windowText.b, 0.5)
                     border.width: 1
                 }
-                onClicked: {
-                    contextWindow.showColorDialog(AnnotationTool.FillOption)
-                }
+                onClicked: root.openColorPopover(AnnotationTool.FillOption, fillColorBtn)
             }
         }
     }
@@ -379,10 +395,12 @@ Grid {
                 rightPadding: root.mirrored ? parent.spacing : 0
                 width: root.rounded(implicitWidth)
                 anchors.verticalCenter: parent.verticalCenter
+                color: root.visionHud ? "#F5F7FA" : Kos.AppTheme.paletteText
                 text: i18n("Font:")
             }
 
             ToolButton {
+                id: fontButton
                 anchors.verticalCenter: parent.verticalCenter
                 implicitWidth: root.rounded(implicitContentWidth)
                 display: QQC.ToolButton.TextOnly
@@ -390,6 +408,9 @@ Grid {
                     readonly property font currentFont: root.useSelectionOptions ? root.selectedItem.font : root.tool.font
                     leftPadding: Kirigami.Units.mediumSpacing
                     rightPadding: leftPadding
+                    color: fontButton.enabled
+                        ? (root.visionHud ? "#F5F7FA" : Kos.AppTheme.paletteText)
+                        : (root.visionHud ? Qt.rgba(1, 1, 1, 0.36) : Kos.AppTheme.disabledText)
                     font.family: currentFont.family
                     font.styleName: currentFont.styleName
                     text: font.styleName !== "" ?
@@ -400,10 +421,11 @@ Grid {
                     horizontalAlignment: Text.AlignHCenter
                     verticalAlignment: Text.AlignVCenter
                 }
-                onClicked: contextWindow.showFontDialog()
+                onClicked: root.openFontPopover(fontButton)
             }
 
             ToolButton {
+                id: fontColorBtn
                 anchors.verticalCenter: parent.verticalCenter
                 display: QQC.ToolButton.IconOnly
                 QQC.ToolTip.text: i18n("Font Color")
@@ -419,9 +441,7 @@ Grid {
                                           parent.palette.windowText.b, 0.5)
                     border.width: 1
                 }
-                onClicked: {
-                    contextWindow.showColorDialog(AnnotationTool.FontOption)
-                }
+                onClicked: root.openColorPopover(AnnotationTool.FontOption, fontColorBtn)
             }
         }
     }
@@ -513,5 +533,22 @@ Grid {
                 commitChangesTimer.restart();
             }
         }
+    }
+
+    Kos.LiquidColorPopover {
+        id: colorPopover
+        property int activeOption: AnnotationTool.NoOptions
+        visionHud: root.visionHud
+        visionSourceItem: root.visionSourceItem
+        reduceTransparency: !Settings.useLiquidMaterial
+        onColorSelected: newColor => root.applyColorForOption(activeOption, newColor)
+    }
+
+    Kos.LiquidFontPopover {
+        id: fontPopover
+        visionHud: root.visionHud
+        visionSourceItem: root.visionSourceItem
+        reduceTransparency: !Settings.useLiquidMaterial
+        onFontSelected: newFont => root.applySelectedFont(newFont)
     }
 }

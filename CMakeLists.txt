@@ -153,10 +153,10 @@ ecm_set_disabled_deprecation_versions(QT 6.11.0  KF 6.27.0)
 
 # hand off to subdirectories
 
-# Pinned portable NextKde material module; no native/compositor services.
-add_subdirectory(third_party/kos-ui/shared/qml kos-ui)
-# Pinned interface glyph font, so controls do not depend on the system icon theme.
-add_subdirectory(third_party/kos-ui/shared/Icons kos-icons)
+# Interface glyph font from the same Kos.Ui submodule.
+add_subdirectory(third_party/nextkdeAppDemo/shared/Icons kos-icons)
+# Submodule NextKde material module; no native/compositor services.
+add_subdirectory(third_party/nextkdeAppDemo/shared/qml kos-ui)
 add_subdirectory(src)
 add_subdirectory(dbus)
 add_subdirectory(desktop)

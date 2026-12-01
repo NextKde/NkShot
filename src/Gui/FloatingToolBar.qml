@@ -49,7 +49,7 @@ T.Pane {
     spacing: 4
 
     background: Item {
-        VisionGlass {
+        Kos.VisionGlass {
             anchors.fill: parent
             visible: root.uniformCorners && root.visionSourceItem !== null && GraphicsInfo.api !== GraphicsInfo.Software && Settings.useLiquidMaterial
             sourceItem: root.visionSourceItem

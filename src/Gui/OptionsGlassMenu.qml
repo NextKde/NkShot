@@ -100,59 +100,9 @@ GlassMenu {
             DelaySpinBox {
                 id: delaySpinBox
                 Layout.fillWidth: true
-                implicitHeight: 28
+                visionHud: root.visionHud
                 enabled: !(SpectacleCore.imagePlatform.supportedShutterModes & ImagePlatform.OnClick)
                     || !Settings.captureOnClick
-                leftPadding: down.indicator ? down.indicator.width + 6 : 28
-                rightPadding: up.indicator ? up.indicator.width + 6 : 28
-                palette.text: root.visionHud ? "#F5F7FA" : Kos.AppTheme.paletteText
-                palette.buttonText: root.visionHud ? "#F5F7FA" : Kos.AppTheme.paletteText
-                palette.windowText: root.visionHud ? "#F5F7FA" : Kos.AppTheme.paletteText
-                down.indicator: Rectangle {
-                    x: 2
-                    y: 2
-                    width: delaySpinBox.height - 4
-                    height: delaySpinBox.height - 4
-                    radius: 6
-                    color: delaySpinBox.down.pressed ? Qt.rgba(1, 1, 1, 0.22)
-                        : delaySpinBox.down.hovered ? Qt.rgba(1, 1, 1, 0.14)
-                        : "transparent"
-                    QQC.Label {
-                        anchors.centerIn: parent
-                        text: "−"
-                        font.pixelSize: 14
-                        font.weight: Font.Medium
-                        color: delaySpinBox.enabled && delaySpinBox.value > delaySpinBox.from
-                            ? (root.visionHud ? "#F5F7FA" : Kos.AppTheme.paletteText)
-                            : (root.visionHud ? Qt.rgba(1, 1, 1, 0.36) : Kos.AppTheme.disabledText)
-                    }
-                }
-                up.indicator: Rectangle {
-                    x: delaySpinBox.width - width - 2
-                    y: 2
-                    width: delaySpinBox.height - 4
-                    height: delaySpinBox.height - 4
-                    radius: 6
-                    color: delaySpinBox.up.pressed ? Qt.rgba(1, 1, 1, 0.22)
-                        : delaySpinBox.up.hovered ? Qt.rgba(1, 1, 1, 0.14)
-                        : "transparent"
-                    QQC.Label {
-                        anchors.centerIn: parent
-                        text: "+"
-                        font.pixelSize: 14
-                        font.weight: Font.Medium
-                        color: delaySpinBox.enabled && delaySpinBox.value < delaySpinBox.to
-                            ? (root.visionHud ? "#F5F7FA" : Kos.AppTheme.paletteText)
-                            : (root.visionHud ? Qt.rgba(1, 1, 1, 0.36) : Kos.AppTheme.disabledText)
-                    }
-                }
-                background: Rectangle {
-                    radius: 8
-                    color: root.visionHud ? Qt.rgba(1, 1, 1, 0.12) : Kos.AppTheme.fieldSurface
-                    border.width: 1
-                    border.color: delaySpinBox.activeFocus ? Kos.AppTheme.accent
-                        : (root.visionHud ? Qt.rgba(1, 1, 1, 0.22) : Kos.AppTheme.border)
-                }
             }
         }
     }

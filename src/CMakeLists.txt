@@ -316,7 +316,6 @@ qt_target_qml_sources(spectacle
     Gui/MediaDropTarget.qml
     Gui/ViewerPage.qml
     Gui/ViewerWindowControls.qml
-    Gui/VisionGlass.qml
 )
 
 # The optional host module must not become a required QML import.

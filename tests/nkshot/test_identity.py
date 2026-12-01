@@ -318,10 +318,10 @@ class IdentityTests(unittest.TestCase):
         self.assertIn('!SpectacleCore.videoMode', viewer)
 
     def test_kos_sources_match_pinned_snapshot(self):
-        base = ROOT / 'third_party/kos-ui'
-        manifest = json.loads((base / 'SOURCE.json').read_text())
-        for name, digest in manifest['files'].items():
-            self.assertEqual(hashlib.sha256((base / name).read_bytes()).hexdigest(), digest, name)
+        gitmodules = read('.gitmodules')
+        self.assertIn('third_party/nextkdeAppDemo', gitmodules)
+        self.assertIn('https://github.com/NextKde/nextkdeAppDemo.git', gitmodules)
+        base = ROOT / 'third_party/nextkdeAppDemo'
         cmake = (base / 'shared/qml/CMakeLists.txt').read_text()
         for name in re.findall(r'^\s+((?:foundation|controls|i18n)/[^\s)]+)', cmake, re.M):
             self.assertTrue((base / 'shared/qml' / name).is_file(), name)

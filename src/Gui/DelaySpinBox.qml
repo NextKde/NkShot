@@ -5,12 +5,13 @@
 import QtQuick
 import QtQuick.Controls as QQC
 import QtQuick.Templates as T
+import Kos.Ui as Kos
 import org.kde.spectacle.private
 
 /**
  * Meant to mimic the behavior of SmartSpinBox, a custom Qt Widget spinbox created for Spectacle.
  */
-QQC.SpinBox {
+Kos.LiquidSpinBox {
     id: root
     readonly property string noDelayString: i18nc("0 second delay", "No Delay")
 
@@ -82,9 +83,9 @@ QQC.SpinBox {
 
     contentItem: T.TextField {
         text: root.getDisplayText(root.value)
-        color: palette.text
-        selectionColor: palette.highlight
-        selectedTextColor: palette.highlightedText
+        color: root.enabled ? root._fg : root._disabledFg
+        selectionColor: Kos.AppTheme.accent
+        selectedTextColor: Kos.AppTheme.accentText
         selectByMouse: true
         readOnly: !root.editable
         validator: root.validator
