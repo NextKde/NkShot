@@ -229,10 +229,12 @@ void VideoPlatformWayland::initialize()
             m_memoryTimer.start(5000, Qt::CoarseTimer, this);
             setRecordingMode(m_requestedMode);
             setRecordingState(RecordingState::Recording);
+#ifdef NKSHOT_HAS_RECORDING_PAUSE
         } else if (!m_attemptFailed && !m_stopRequested && state == PipeWireRecord::Paused) {
             if(!m_pausePending || !m_pauseTargetPaused) return;
             if(isRecording()) setRecordingState(RecordingState::Paused);
             clearPausePending();
+#endif
         } else if (!m_attemptFailed && state == PipeWireRecord::Rendering) {
             clearPausePending();
             m_memoryTimer.stop();
