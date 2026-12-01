@@ -7,6 +7,7 @@
 #include <KWaylandExtras>
 #include <QClipboard>
 #include <QEvent>
+#include <QFuture>
 #include <QGuiApplication>
 #include <QMutex>
 #include <QMutexLocker>
@@ -16,8 +17,25 @@
 #include <QQuickImageProvider>
 #include <QShortcut>
 #include <QTimer>
+#include <QWindow>
 
 #include <algorithm>
+
+namespace
+{
+#if KWINDOWSYSTEM_VERSION >= ((6 << 16) | (28 << 8))
+void unexportPlatformToplevel(QWindow *window)
+{
+    KWaylandExtras::unexportToplevel(window);
+}
+#else
+// Ubuntu ships KF6 6.24; exportToplevel()/unexportToplevel() arrived in 6.28.
+void unexportPlatformToplevel(QWindow *window)
+{
+    KWaylandExtras::unexportWindow(window);
+}
+#endif
+}
 
 class ColorImageProvider : public QQuickImageProvider
 {
@@ -196,7 +214,7 @@ void ColorPickerWindow::releaseParentExport()
 {
     if (!m_parentExported) return;
     m_parentExported = false;
-    KWaylandExtras::unexportToplevel(this);
+    unexportPlatformToplevel(this);
 }
 
 void ColorPickerWindow::cancelScreenPick()
@@ -258,7 +276,7 @@ void ColorPickerWindow::pickScreenColor()
         watcher->deleteLater();
         if (epoch != m_screenEpoch || !m_waitingForParent || !m_screenMode || !isVisible()) {
             // Explicitly revoke a handle that became available after cancellation.
-            KWaylandExtras::unexportToplevel(this);
+            unexportPlatformToplevel(this);
             m_parentExported = false;
             return;
         }
@@ -266,7 +284,12 @@ void ColorPickerWindow::pickScreenColor()
             : handle.startsWith(QStringLiteral("wayland:")) ? handle : QStringLiteral("wayland:") + handle;
         requestScreenColor(parent);
     });
+#if KWINDOWSYSTEM_VERSION >= ((6 << 16) | (28 << 8))
     watcher->setFuture(KWaylandExtras::exportToplevel(this));
+#else
+    KWaylandExtras::exportWindow(this);
+    watcher->setFuture(QtFuture::makeReadyValueFuture(QString()));
+#endif
     QTimer::singleShot(1500, this, [this, epoch] {
         if (epoch != m_screenEpoch || !m_waitingForParent) return;
         releaseParentExport();
