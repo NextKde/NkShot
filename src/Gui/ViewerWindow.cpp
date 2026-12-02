@@ -511,7 +511,10 @@ void ViewerWindow::offerOpenedMedia(const QUrl &source, const QImage &image, boo
         if (core->canOpenMedia() && m_openEpoch == core->mediaOpenEpoch()
             && !m_clipJob->busy() && !choosingClipOutput()) {
             finishOpeningMedia();
-            if(core->commitOpenedMedia(source, image, video)) NkShot::RecentMediaModel::instance()->remember(source);
+            if(core->commitOpenedMedia(source, image, video)) {
+                NkShot::RecentMediaModel::instance()->remember(source);
+                fitWindowToImage();
+            }
         } else finishOpeningMedia();
     };
     if (core->annotationDocument()->baseImage().isNull() && core->currentVideo().isEmpty()) {
@@ -644,13 +647,65 @@ bool ViewerWindow::fitWindowToImage()
     const QRect available = targetScreen->availableGeometry();
     const qreal horizontalInset = rootItem->property("imageHorizontalInset").toReal();
     const qreal verticalInset = rootItem->property("imageVerticalInset").toReal();
-    const qreal maxWidth = qMax<qreal>(1, available.width() - 48 - horizontalInset);
-    const qreal maxHeight = qMax<qreal>(1, available.height() * 0.88 - verticalInset);
+    // The floating toolbar overlays the image, so the canvas may reach the top
+    // and bottom window edges. Clamp to the work area with a small margin.
+    const qreal maxWindowWidth = qMax<qreal>(1, available.width() - 48);
+    const qreal maxWindowHeight = qMax<qreal>(1, available.height() * 0.92);
     const qreal imageDpr = document->imageDpr();
     const qreal nativeScale = qIsFinite(imageDpr) ? qMax<qreal>(1, imageDpr) : 1;
-    const qreal scale = qMin(nativeScale, qMin(maxWidth / canvas.width(), maxHeight / canvas.height()));
-    QSize targetSize(qCeil(canvas.width() * scale + horizontalInset), qCeil(canvas.height() * scale + verticalInset));
-    targetSize = targetSize.expandedTo(minimumSize()).boundedTo(available.size());
+
+    const qreal aspect = canvas.width() / canvas.height();
+    const qreal scale = qMin(nativeScale,
+        qMin((maxWindowWidth - horizontalInset) / canvas.width(), (maxWindowHeight - verticalInset) / canvas.height()));
+    qreal wantedWidth = canvas.width() * scale + horizontalInset;
+    qreal wantedHeight = canvas.height() * scale + verticalInset;
+
+    // Extreme aspect ratios hit one limit and letterbox the other axis instead
+    // of forcing the image to touch both edges. Keep the aspect while applying
+    // the window minimum so the result is never a sliver.
+    const QSize minimum = minimumSize().expandedTo(QSize(1, 1));
+    if (scale >= nativeScale) {
+        // The image is shown at native size or smaller; growing one axis to the
+        // minimum must not stretch the window along the image aspect.
+        wantedWidth = qMax(wantedWidth, qreal(minimum.width()));
+        wantedHeight = qMax(wantedHeight, qreal(minimum.height()));
+    } else {
+        if (wantedWidth < minimum.width()) {
+            wantedWidth = minimum.width();
+            wantedHeight = (wantedWidth - horizontalInset) / aspect + verticalInset;
+        }
+        if (wantedHeight < minimum.height()) {
+            wantedHeight = minimum.height();
+            wantedWidth = (wantedHeight - verticalInset) * aspect + horizontalInset;
+        }
+    }
+    if (wantedWidth > maxWindowWidth) {
+        wantedWidth = maxWindowWidth;
+        wantedHeight = (wantedWidth - horizontalInset) / aspect + verticalInset;
+    }
+    if (wantedHeight > maxWindowHeight) {
+        wantedHeight = maxWindowHeight;
+        wantedWidth = (wantedHeight - verticalInset) * aspect + horizontalInset;
+    }
+
+    QSize targetSize(qCeil(wantedWidth), qCeil(wantedHeight));
+    targetSize = targetSize.expandedTo(minimum).boundedTo(available.size());
+
+    // Opening another medium in the same window must not jump from a phone
+    // screenshot to a full-screen window. Hold the size for near-identical
+    // aspects and limit any change to about a third of the window.
+    if (m_hasFitSize && width() > 0 && height() > 0) {
+        const qreal widthDelta = qAbs(targetSize.width() - width()) / qreal(width());
+        const qreal heightDelta = qAbs(targetSize.height() - height()) / qreal(height());
+        if (widthDelta < 0.03 && heightDelta < 0.03) {
+            return true;
+        }
+        targetSize.setWidth(qRound(qBound(qreal(width()) * 0.65, qreal(targetSize.width()), qreal(width()) * 1.35)));
+        targetSize.setHeight(qRound(qBound(qreal(height()) * 0.65, qreal(targetSize.height()), qreal(height()) * 1.35)));
+        targetSize = targetSize.expandedTo(minimum).boundedTo(available.size());
+    }
+
+    m_hasFitSize = true;
     resize(targetSize);
     setPosition(available.center() - QPoint(targetSize.width() / 2, targetSize.height() / 2));
     return true;

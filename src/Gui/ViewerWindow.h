@@ -138,6 +138,7 @@ private:
     bool m_combiningImages = false;
     bool m_scanningCode = false;
     quint64 m_codeScanEpoch = 0;
+    bool m_hasFitSize = false;
     bool m_resizingImage = false;
     RecentThumbnails *m_recentThumbnails = nullptr;
     PresentationPreview *m_presentationPreview = nullptr;
