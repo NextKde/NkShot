@@ -57,7 +57,8 @@ EmptyPage {
     readonly property real titleBarHeight: 52
     readonly property real canvasInset: 12
     readonly property real imageHorizontalInset: canvasInset * 2
-    readonly property real imageVerticalInset: titleBarHeight + canvasInset * 2
+    // The docked toolbar takes the top; the image reaches the bottom edge.
+    readonly property real imageVerticalInset: titleBarHeight
     readonly property real minimumWidth: 480
     readonly property real minimumHeight: 320
     readonly property real overlayInset: 20
@@ -605,11 +606,15 @@ EmptyPage {
             id: contentLoader
             objectName: "nkshotWorkbench"
             anchors.fill: parent
-            anchors.margins: root.canvasInset
+            // The image starts below the docked toolbar and reaches the window
+            // bottom edge; only the dock overlays it, for tiny images.
+            anchors.leftMargin: root.canvasInset
+            anchors.rightMargin: root.canvasInset
+            anchors.topMargin: 0
             // Tiny images need a real gap above the dock instead of an overlay.
             // Keep it stable when tools are hidden so the image does not jump.
             anchors.bottomMargin: !SpectacleCore.videoMode && root.smallImage
-                ? root.canvasInset + annotationsToolBar.height + root.overlayInset : root.canvasInset
+                ? root.canvasInset + annotationsToolBar.height + root.overlayInset : 0
             sourceComponent: SpectacleCore.videoMode ? recordingViewComponent : screenshotViewComponent
             Component {
                 id: recordingViewComponent
