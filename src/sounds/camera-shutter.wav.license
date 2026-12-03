@@ -1,0 +1,6 @@
+SPDX-FileCopyrightText: horsthorstensen (Freesound)
+SPDX-License-Identifier: CC-BY-SA-3.0
+
+Source: https://freesound.org/people/horsthorstensen/sounds/72714/
+Taken from sound-theme-freedesktop's camera-shutter.oga, relicensed there with the author's permission.
+Changes: excerpted the shutter transients, filtered and equalized the excerpt, faded the tail, and converted to 44.1 kHz mono PCM WAV.

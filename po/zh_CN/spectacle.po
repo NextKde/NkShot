@@ -1262,6 +1262,34 @@ msgstr "截图之后："
 msgid "Save file to default folder"
 msgstr "保存文件到默认文件夹"
 
+#. i18n: ectx: property (text), widget (QCheckBox, kcfg_playShutterSound)
+#: src/Gui/SettingsDialog/GeneralOptions.ui:470
+msgid "Play shutter sound after taking a screenshot"
+msgstr "截图后播放快门声"
+
+msgid "Screenshot preview duration:"
+msgstr "截图预览停留时间："
+
+msgctxt "@action"
+msgid "Pin screenshot"
+msgstr "置顶截图"
+
+msgctxt "@action"
+msgid "Move pinned image"
+msgstr "移动置顶图片"
+
+msgctxt "@action"
+msgid "Zoom Out"
+msgstr "缩小"
+
+msgctxt "@action"
+msgid "Zoom In"
+msgstr "放大"
+
+msgctxt "@action"
+msgid "Fit Image"
+msgstr "适应窗口"
+
 #. i18n: ectx: property (text), item, widget (QComboBox, kcfg_clipboardGroup)
 #: src/Gui/SettingsDialog/GeneralOptions.ui:82
 #, kde-format

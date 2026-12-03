@@ -1,28 +1,31 @@
 // SPDX-License-Identifier: GPL-3.0-only
-#include "RecentMediaModel.h"
 #include "PinnedImageWindow.h"
 #include "ImageCopyEditor.h"
-#include "OcrTextWindow.h"
 #include "Imaging/LocalTextExtraction.h"
+#include "OcrTextWindow.h"
+#include "RecentMediaModel.h"
 #include "settings.h"
-#include <QtConcurrentRun>
+#include <KLocalizedString>
+#include <LayerShellQt/Window>
 #include <QApplication>
-#include <QMap>
-#include <limits>
 #include <QClipboard>
 #include <QFileDialog>
 #include <QImageWriter>
-#include <QSaveFile>
-#include <QStandardPaths>
+#include <QMap>
 #include <QQmlComponent>
 #include <QQmlContext>
 #include <QQmlEngine>
 #include <QQuickImageProvider>
+#include <QQuickItem>
+#include <QSaveFile>
 #include <QScreen>
 #include <QShortcut>
-#include <QQuickItem>
-#include <KLocalizedString>
+#include <QStandardPaths>
+#include <QtConcurrentRun>
+#include <algorithm>
 #include <cmath>
+#include <functional>
+#include <limits>
 
 namespace {
 class SnapshotProvider final : public QQuickImageProvider {
@@ -38,9 +41,11 @@ private:
 quint64 nextPin = 0;
 }
 
-PinnedImageWindow::PinnedImageWindow(const QImage &image, QQmlEngine *engine)
-    : QQuickView(engine, nullptr), m_image(image),
-      m_providerId(QStringLiteral("nkshotpin%1").arg(++nextPin)), m_sharedEngine(engine)
+PinnedImageWindow::PinnedImageWindow(const QImage &image, QQmlEngine *engine, QScreen *comparisonScreen)
+    : QQuickView(engine, nullptr)
+    , m_image(image)
+    , m_providerId(QStringLiteral("nkshotpin%1").arg(++nextPin))
+    , m_sharedEngine(engine)
 {
     // C++ owns close/draft lifetime; QML return values must not become GC-owned.
     QQmlEngine::setObjectOwnership(this, QQmlEngine::CppOwnership);
@@ -52,7 +57,8 @@ PinnedImageWindow::PinnedImageWindow(const QImage &image, QQmlEngine *engine)
     engine->addImageProvider(m_providerId, new SnapshotProvider(m_image));
     auto context = new QQmlContext(engine->rootContext(), this);
     context->setContextProperty(QStringLiteral("pinnedWindow"), this);
-    const QUrl source(QStringLiteral("qrc:/qt/qml/org/kde/spectacle/private/Gui/PinnedImage.qml"));
+    const QUrl source(comparisonScreen ? QStringLiteral("qrc:/qt/qml/org/kde/spectacle/private/Gui/ComparisonPin.qml")
+                                       : QStringLiteral("qrc:/qt/qml/org/kde/spectacle/private/Gui/PinnedImage.qml"));
     auto component = new QQmlComponent(engine, source, this);
     setContent(source, component, component->create(context));
     const auto available = screen()->availableGeometry().size();
@@ -67,8 +73,152 @@ PinnedImageWindow::PinnedImageWindow(const QImage &image, QQmlEngine *engine)
             QMetaObject::invokeMethod(rootObject(), "cancelArea");
         else close();
     });
+    if (comparisonScreen && rootObject()) {
+        prepareComparisonPin(comparisonScreen);
+    }
     // Views must be destroyed before their shared application engine.
     connect(QCoreApplication::instance(), &QCoreApplication::aboutToQuit, this, [this] { delete this; });
+}
+
+void PinnedImageWindow::prepareComparisonPin(QScreen *targetScreen)
+{
+    if (targetScreen) {
+        setScreen(targetScreen);
+    }
+    if (!screen()) {
+        return;
+    }
+
+    m_comparisonPin = true;
+    m_comparisonLocker = std::make_unique<QEventLoopLocker>();
+    setFlag(Qt::FramelessWindowHint);
+    setColor(Qt::transparent);
+    const QRect area = screen()->availableGeometry();
+    const QSize limit(qMax(1, qMin(560, area.width() / 2)), qMax(1, qMin(400, area.height() / 2)));
+    const QSize fitted = m_image.size();
+    const QSize imageSize = fitted.width() > limit.width() || fitted.height() > limit.height() ? fitted.scaled(limit, Qt::KeepAspectRatio) : fitted;
+    // Keep hover controls reachable for very narrow or short snapshots.
+    setMinimumSize({1, 1});
+    resize(imageSize.expandedTo({156, 64}).boundedTo(area.size()));
+
+    if (auto *layer = LayerShellQt::Window::get(this)) {
+        layer->setScreen(screen());
+        layer->setLayer(LayerShellQt::Window::LayerOverlay);
+        using LayerWindow = LayerShellQt::Window;
+        layer->setAnchors(LayerWindow::Anchors::fromInt(LayerWindow::AnchorTop | LayerWindow::AnchorRight));
+        layer->setExclusiveZone(0);
+        layer->setDesiredSize(size());
+        layer->setKeyboardInteractivity(LayerShellQt::Window::KeyboardInteractivityOnDemand);
+        layer->setActivateOnShow(false);
+    }
+
+    constexpr int gap = 12;
+    const QRect inset = area.adjusted(gap, gap, -gap, -gap);
+    const QPoint corner(inset.right() - width() + 1, inset.top());
+    QList<QRect> occupied;
+    for (auto *window : QGuiApplication::topLevelWindows()) {
+        auto *pin = qobject_cast<PinnedImageWindow *>(window);
+        if (pin && pin != this && pin->comparisonPin() && pin->isVisible() && pin->screen() == screen()) {
+            occupied.append(QRect(pin->m_comparisonPosition, pin->size()).adjusted(-gap, -gap, gap, gap));
+        }
+    }
+    QList<int> columns{corner.x()};
+    QList<int> rows{corner.y()};
+    for (const QRect &rect : occupied) {
+        columns.append(rect.left() - width());
+        rows.append(rect.bottom() + 1);
+    }
+    std::sort(columns.begin(), columns.end(), std::greater<>());
+    std::sort(rows.begin(), rows.end());
+    for (int x : columns) {
+        for (int y : rows) {
+            const QRect candidate(QPoint(x, y), size());
+            if (inset.contains(candidate) && std::none_of(occupied.begin(), occupied.end(), [&candidate](const QRect &rect) {
+                    return rect.intersects(candidate);
+                })) {
+                setComparisonPosition(candidate.topLeft());
+                Q_EMIT comparisonPinChanged();
+                return;
+            }
+        }
+    }
+    // Keep each grab handle reachable if the visible area is full.
+    const int cascade = (occupied.size() % 8) * 32;
+    setComparisonPosition(corner + QPoint(-cascade, cascade));
+    Q_EMIT comparisonPinChanged();
+}
+
+bool PinnedImageWindow::hasVisibleComparisonPin()
+{
+    const auto windows = QGuiApplication::topLevelWindows();
+    return std::any_of(windows.begin(), windows.end(), [](QWindow *window) {
+        const auto *pin = qobject_cast<PinnedImageWindow *>(window);
+        return pin && pin->comparisonPin() && pin->isVisible();
+    });
+}
+
+void PinnedImageWindow::setComparisonPosition(const QPoint &position)
+{
+    const QRect area = screen()->availableGeometry();
+    m_comparisonPosition = QPoint(qBound(area.left(), position.x(), qMax(area.left(), area.right() - width() + 1)),
+                                  qBound(area.top(), position.y(), qMax(area.top(), area.bottom() - height() + 1)));
+    if (auto *layer = LayerShellQt::Window::get(this)) {
+        layer->setMargins(QMargins(0, m_comparisonPosition.y() - area.top(), area.right() - m_comparisonPosition.x() - width() + 1, 0));
+    } else {
+        setPosition(m_comparisonPosition);
+    }
+}
+
+bool PinnedImageWindow::startPinMove()
+{
+    return (!m_comparisonPin || !LayerShellQt::Window::get(this)) && startSystemMove();
+}
+
+void PinnedImageWindow::moveComparisonPin(qreal dx, qreal dy)
+{
+    if (m_comparisonPin && screen() && LayerShellQt::Window::get(this)) {
+        setComparisonPosition(m_comparisonPosition + QPoint(qRound(dx), qRound(dy)));
+    }
+}
+
+void PinnedImageWindow::beginComparisonResize(const QPointF &pointer)
+{
+    const auto origin = LayerShellQt::Window::get(this) ? m_comparisonPosition : position();
+    m_comparisonResizeStart = QRect(origin, size());
+    m_comparisonResizePointer = origin + pointer;
+}
+
+void PinnedImageWindow::resizeComparisonPin(bool fromLeft, bool fromTop, const QPointF &pointer)
+{
+    if (!m_comparisonPin || !screen() || m_comparisonResizeStart.isEmpty()) {
+        return;
+    }
+
+    const auto start = m_comparisonResizeStart;
+    const auto area = screen()->availableGeometry();
+    const int maxWidth = fromLeft ? start.right() - area.left() + 1 : area.right() - start.left() + 1;
+    const int maxHeight = fromTop ? start.bottom() - area.top() + 1 : area.bottom() - start.top() + 1;
+    const qreal maxScale = qMin(qreal(maxWidth) / start.width(), qreal(maxHeight) / start.height());
+    if (maxScale <= 0) {
+        return;
+    }
+    const qreal minScale = qMin(maxScale, qMax(120.0 / start.width(), 64.0 / start.height()));
+    const QPointF delta = (LayerShellQt::Window::get(this) ? m_comparisonPosition : position()) + pointer - m_comparisonResizePointer;
+    const qreal x = fromLeft ? -delta.x() : delta.x();
+    const qreal y = fromTop ? -delta.y() : delta.y();
+    // Project the drag onto the diagonal to keep the window's aspect ratio.
+    const QPointF diagonal(start.width(), start.height());
+    const qreal scale = qBound(minScale, 1.0 + QPointF::dotProduct({x, y}, diagonal) / QPointF::dotProduct(diagonal, diagonal), maxScale);
+    const QSize nextSize(qMax(1, qRound(start.width() * scale)), qMax(1, qRound(start.height() * scale)));
+    const QPoint nextPosition(start.x() + (fromLeft ? start.width() - nextSize.width() : 0), start.y() + (fromTop ? start.height() - nextSize.height() : 0));
+    resize(nextSize);
+    if (auto *layer = LayerShellQt::Window::get(this)) {
+        layer->setDesiredSize(nextSize);
+        layer->setMargins(QMargins(0, nextPosition.y() - area.top(), area.right() - nextPosition.x() - nextSize.width() + 1, 0));
+        m_comparisonPosition = nextPosition;
+    } else {
+        setPosition(nextPosition);
+    }
 }
 
 PinnedImageWindow::~PinnedImageWindow()
@@ -150,7 +300,8 @@ bool PinnedImageWindow::event(QEvent *event)
     if (type == QEvent::Hide || type == QEvent::Close
         || (type == QEvent::WindowStateChange && visibility() == QWindow::Minimized)) {
         cancelTextSelection();
-        if (rootObject()) QMetaObject::invokeMethod(rootObject(), "cancelArea");
+        if (!m_comparisonPin && rootObject())
+            QMetaObject::invokeMethod(rootObject(), "cancelArea");
     }
     if (type == QEvent::Close && event->isAccepted()) {m_closing=true;if(m_ocrCancelled)m_ocrCancelled->store(true);deleteLater();}
     return result;

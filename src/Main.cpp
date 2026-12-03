@@ -5,12 +5,13 @@
  *  SPDX-License-Identifier: LGPL-2.0-or-later
  */
 
+#include "CommandLineOptions.h"
 #include "Config.h"
+#include "Gui/PinnedImageWindow.h"
+#include "ScreenShotEffect.h"
 #include "ShortcutActions.h"
 #include "SpectacleCore.h"
-#include "CommandLineOptions.h"
 #include "SpectacleDBusAdapter.h"
-#include "ScreenShotEffect.h"
 #include "settings.h"
 #ifdef NKSHOT_ENABLE_UI_CAPTURE
 #include "UiCapture.h"
@@ -104,13 +105,19 @@ int main(int argc, char **argv)
     QObject::connect(&app, &QGuiApplication::commitDataRequest, disableSessionManagement);
     QObject::connect(&app, &QGuiApplication::saveStateRequest, disableSessionManagement);
 
+    const auto quitWhenNoComparisonPins = [] {
+        if (!PinnedImageWindow::hasVisibleComparisonPin()) {
+            QCoreApplication::quit();
+        }
+    };
+
     // If the new instance command line option has been specified,
     // use this alternative path for executing Spectacle.
     if (commandLineParser.isSet(CommandLineOptions::self()->newInstance)) {
         auto spectacleCore = SpectacleCore::instance();
 
         QObject::connect(qApp, &QApplication::aboutToQuit, Settings::self(), &Settings::save);
-        QObject::connect(spectacleCore, &SpectacleCore::allDone, &app, &QCoreApplication::quit, Qt::QueuedConnection);
+        QObject::connect(spectacleCore, &SpectacleCore::allDone, &app, quitWhenNoComparisonPins, Qt::QueuedConnection);
 
         // fire it up
         spectacleCore->activate(app.arguments(), QDir::currentPath());
@@ -132,7 +139,7 @@ int main(int argc, char **argv)
     QObject::connect(&service, &KDBusService::activateActionRequested, spectacleCore, &SpectacleCore::activateAction);
 
     QObject::connect(&app, &QCoreApplication::aboutToQuit, Settings::self(), &Settings::save);
-    QObject::connect(spectacleCore, &SpectacleCore::allDone, &app, &QCoreApplication::quit, Qt::QueuedConnection);
+    QObject::connect(spectacleCore, &SpectacleCore::allDone, &app, quitWhenNoComparisonPins, Qt::QueuedConnection);
 
     // create the dbus connections
     SpectacleDBusAdapter *dbusAdapter = new SpectacleDBusAdapter(spectacleCore);

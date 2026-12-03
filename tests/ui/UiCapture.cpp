@@ -1,52 +1,54 @@
 // SPDX-License-Identifier: GPL-3.0-only
 #include "UiCapture.h"
-#include "RecordingAdapterChecks.h"
-#include "RecordingPreparationUiChecks.h"
-#include "RecordingControlsUiChecks.h"
-#include "RecordingAutoStopUiChecks.h"
-#include "ImageCombineUiChecks.h"
-#include "LocalMediaOpenUiChecks.h"
-#include "TranslationUiChecks.h"
-#include "ScrollSessionUiChecks.h"
-#include <QQmlEngine>
-#include <QQuickImageProvider>
-#include <QJsonDocument>
-#include <QJsonObject>
-#include "Gui/ViewerWindow.h"
+#include "CaptureModeModel.h"
+#include "Gui/CaptureThumbnailWindow.h"
+#include "Gui/CaptureWindow.h"
+#include "Gui/ColorPickerWindow.h"
+#include "Gui/ImageCopyEditor.h"
+#include "Gui/InlineMessageModel.h"
+#include "Gui/OcrTextWindow.h"
+#include "Gui/PinnedImageWindow.h"
+#include "Gui/QuickNoteWindow.h"
 #include "Gui/ScrollCaptureWindow.h"
-#include "Platforms/ScrollFrameKWin.h"
+#include "Gui/Selection.h"
+#include "Gui/SelectionEditor.h"
+#include "Gui/TextContextMenu.h"
+#include "Gui/ViewerWindow.h"
+#include "ImageAdjustmentsUiChecks.h"
+#include "ImageCombineUiChecks.h"
+#include "ImageExportUiChecks.h"
+#include "Imaging/ColorSample.h"
+#include "Imaging/ImageTransforms.h"
+#include "LocalMediaOpenUiChecks.h"
+#include "MediaDropUiChecks.h"
 #include "Platforms/ScreenColorPicker.h"
+#include "Platforms/ScrollFrameKWin.h"
+#include "RecentThumbnailsUiChecks.h"
+#include "RecordingAdapterChecks.h"
+#include "RecordingAutoStopUiChecks.h"
+#include "RecordingControlsUiChecks.h"
+#include "RecordingModeModel.h"
+#include "RecordingPreparationUiChecks.h"
+#include "ScrollSessionUiChecks.h"
+#include "SpectacleCore.h"
+#include "TextCoverUiChecks.h"
+#include "TranslationUiChecks.h"
+#include <KQuickImageEditor/AnnotationDocument>
+#include <KQuickImageEditor/AnnotationTool>
+#include <LayerShellQt/Window>
 #include <QDBusConnection>
 #include <QDBusConnectionInterface>
 #include <QDBusMessage>
+#include <QJsonDocument>
+#include <QJsonObject>
 #include <QProcess>
-#include "Gui/PinnedImageWindow.h"
-#include "Gui/ImageCopyEditor.h"
-#include "ImageExportUiChecks.h"
-#include "ImageAdjustmentsUiChecks.h"
-#include "TextCoverUiChecks.h"
-#include "MediaDropUiChecks.h"
-#include "RecentThumbnailsUiChecks.h"
-#include "Gui/QuickNoteWindow.h"
-#include "Gui/ColorPickerWindow.h"
-#include "Imaging/ColorSample.h"
-#include "Gui/OcrTextWindow.h"
-#include "Gui/InlineMessageModel.h"
-#include "Imaging/ImageTransforms.h"
-#include "Gui/CaptureWindow.h"
-#include "Gui/SelectionEditor.h"
-#include "Gui/Selection.h"
+#include <QQmlEngine>
+#include <QQuickImageProvider>
 #include <QScreen>
-#include <memory>
-#include <limits>
-#include "Gui/TextContextMenu.h"
-#include <QtTest/QTest>
 #include <QtTest/QSignalSpy>
-#include "SpectacleCore.h"
-#include "CaptureModeModel.h"
-#include "RecordingModeModel.h"
-#include <KQuickImageEditor/AnnotationDocument>
-#include <KQuickImageEditor/AnnotationTool>
+#include <QtTest/QTest>
+#include <limits>
+#include <memory>
 
 #include <QApplication>
 #include <QDebug>
@@ -1207,6 +1209,158 @@ void installUiCaptureHook(QApplication &application)
     QIcon::setThemeSearchPaths(iconPaths);
     if (QIcon::themeName().isEmpty()) {
         QIcon::setThemeName(QStringLiteral("breeze"));
+    }
+
+    if (qEnvironmentVariableIsSet("NKSHOT_TEST_COMPARISON_PIN")) {
+        QTimer::singleShot(1000, &application, [&application, destination] {
+            auto *viewer = ViewerWindow::instance();
+            if (!viewer) {
+                qCritical() << "Comparison pin: no viewer or QML engine";
+                application.exit(1);
+                return;
+            }
+            const auto click = [](QQuickWindow *window, const QString &name) {
+                auto *button = visualItem(window->contentItem(), name);
+                if (!button || !button->isVisible()) {
+                    qWarning() << "Comparison pin: unavailable button" << name;
+                    return false;
+                }
+                QTest::mouseClick(window, Qt::LeftButton, Qt::NoModifier, button->mapToScene(QPointF(button->width() / 2, button->height() / 2)).toPoint());
+                QCoreApplication::processEvents();
+                return true;
+            };
+            const auto pinImage = [&](const QImage &image) -> PinnedImageWindow * {
+                QPointer<CaptureThumbnailWindow> thumbnail = new CaptureThumbnailWindow(image, viewer->engine(), viewer->screen(), 5000);
+                thumbnail->show();
+                QTest::qWait(300);
+                QTest::mouseMove(thumbnail, QPoint(145, 25));
+                QTest::qWait(160);
+                if (!click(thumbnail, QStringLiteral("nkshotThumbPin")) || !QTest::qWaitFor([&] {
+                        return thumbnail.isNull();
+                    })) {
+                    if (thumbnail)
+                        thumbnail->retire();
+                    return nullptr;
+                }
+                for (auto *window : QGuiApplication::topLevelWindows()) {
+                    if (auto *pin = qobject_cast<PinnedImageWindow *>(window); pin && pin->snapshot().cacheKey() == image.cacheKey()) {
+                        return pin;
+                    }
+                }
+                return nullptr;
+            };
+            QImage wide(640, 320, QImage::Format_RGB32);
+            QImage tall(280, 400, QImage::Format_RGB32);
+            wide.fill(QColor(QStringLiteral("#285886")));
+            tall.fill(QColor(QStringLiteral("#844b39")));
+            auto *first = pinImage(wide);
+            auto *second = pinImage(tall);
+            if (!first || !second || first == second || !first->comparisonPin() || !second->comparisonPin() || !first->stayOnTop() || !second->stayOnTop()
+                || !first->flags().testFlag(Qt::FramelessWindowHint) || !second->flags().testFlag(Qt::FramelessWindowHint)) {
+                qCritical() << "Comparison pin: independent frameless pins not found";
+                application.exit(2);
+                return;
+            }
+            QTest::mouseMove(first, QPoint(50, 40));
+            auto *snapshot = visualItem(first->contentItem(), QStringLiteral("nkshotPinSnapshot"));
+            const qreal initialWidth = snapshot ? snapshot->width() : 0;
+            if (!snapshot || !click(first, QStringLiteral("nkshotPinZoomIn")) || !qFuzzyCompare(snapshot->width(), initialWidth * 1.25)
+                || !click(first, QStringLiteral("nkshotPinZoomOut")) || !qFuzzyCompare(snapshot->width(), initialWidth)) {
+                qCritical() << "Comparison pin: zoom in or zoom out failed";
+                application.exit(3);
+                return;
+            }
+            if (QGuiApplication::platformName().startsWith(QStringLiteral("wayland"))) {
+                auto *layer = LayerShellQt::Window::get(first);
+                auto *handle = visualItem(first->contentItem(), QStringLiteral("nkshotPinMove"));
+                if (!layer || !handle || !handle->isVisible()) {
+                    qCritical() << "Comparison pin: Wayland move handle unavailable";
+                    application.exit(6);
+                    return;
+                }
+                const auto before = layer->margins();
+                const auto grab = handle->mapToScene(QPointF(handle->width() / 2, handle->height() / 2)).toPoint();
+                const auto target = grab + QPoint(25, 40);
+                QTest::mousePress(first, Qt::LeftButton, Qt::NoModifier, grab);
+                QTest::mouseMove(first, target);
+                QTest::mouseRelease(first, Qt::LeftButton, Qt::NoModifier, target);
+                QCoreApplication::processEvents();
+                if (layer->margins().top() != before.top() + 40) {
+                    qCritical() << "Comparison pin: dragging failed" << before << layer->margins();
+                    application.exit(6);
+                    return;
+                }
+                qInfo() << "Comparison pin: Wayland drag passed" << before << layer->margins();
+            }
+            auto *hint = visualItem(first->contentItem(), QStringLiteral("nkshotPinResizeHint2"));
+            if (!QTest::qWaitFor(
+                    [&] {
+                        return hint && hint->opacity() > 0.95;
+                    },
+                    500)
+                || !QTest::qWaitFor(
+                    [&] {
+                        return !hint->isVisible();
+                    },
+                    3500)) {
+                qCritical() << "Comparison pin: resize hint did not appear and expire";
+                application.exit(7);
+                return;
+            }
+            for (int index = 0; index < 4; ++index) {
+                QTest::mouseMove(first, QPoint(first->width() / 2, first->height() / 2));
+                const bool left = index % 2 == 0;
+                const bool top = index < 2;
+                const QPoint corner(left ? 8 : first->width() - 8, top ? 8 : first->height() - 8);
+                QTest::mouseMove(first, corner);
+                auto *cornerHint = visualItem(first->contentItem(), QStringLiteral("nkshotPinResizeHint%1").arg(index));
+                if (!QTest::qWaitFor(
+                        [&] {
+                            return cornerHint && cornerHint->opacity() > 0.95;
+                        },
+                        500)) {
+                    qCritical() << "Comparison pin: resize hint missing on corner" << index;
+                    application.exit(7);
+                    return;
+                }
+                const auto before = first->size();
+                const QPoint target = corner + QPoint(left ? 36 : -36, top ? 18 : -18);
+                QTest::mousePress(first, Qt::LeftButton, Qt::NoModifier, corner);
+                QTest::mouseMove(first, target);
+                QTest::mouseRelease(first, Qt::LeftButton, Qt::NoModifier, target);
+                if (!QTest::qWaitFor(
+                        [&] {
+                            return first->width() < before.width();
+                        },
+                        700)
+                    || qAbs(first->width() * qreal(before.height()) / before.width() - first->height()) > 1) {
+                    qCritical() << "Comparison pin: proportional corner resize failed" << index << before << first->size();
+                    application.exit(8);
+                    return;
+                }
+            }
+            QTest::mouseMove(first, QPoint(50, 40));
+            const auto rendered = first->grabWindow();
+            if (rendered.isNull() || rendered.pixelColor(0, 0).alpha() > 20 || rendered.pixelColor(rendered.width() / 2, rendered.height() / 2).alpha() < 250
+                || !rendered.save(destination)) {
+                qCritical() << "Comparison pin: could not capture rendered window with transparent corners";
+                application.exit(4);
+                return;
+            }
+            QPointer<PinnedImageWindow> closing(first);
+            if (!click(first, QStringLiteral("nkshotPinCloseComparison")) || !QTest::qWaitFor([&] {
+                    return closing.isNull();
+                })
+                || !second->isVisible()) {
+                qCritical() << "Comparison pin: closing one pin affected the comparison";
+                application.exit(5);
+                return;
+            }
+            second->close();
+            qInfo() << "Comparison pin: thumbnail click, two snapshots, zoom, fit and independent close passed";
+            application.exit(0);
+        });
+        return;
     }
 
     // This hook is compiled only in opt-in developer builds. It captures the
