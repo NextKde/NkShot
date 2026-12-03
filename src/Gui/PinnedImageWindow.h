@@ -1,10 +1,11 @@
 // SPDX-License-Identifier: GPL-3.0-only
 #pragma once
-#include <QQuickView>
+#include "Imaging/LocalTextExtraction.h"
+#include <QEventLoopLocker>
 #include <QImage>
 #include <QPointer>
+#include <QQuickView>
 #include <QVariantList>
-#include "Imaging/LocalTextExtraction.h"
 #include <atomic>
 #include <memory>
 
@@ -24,8 +25,18 @@ class PinnedImageWindow : public QQuickView
     Q_PROPERTY(QUrl imageSource READ imageSource CONSTANT)
     Q_PROPERTY(QSize snapshotSize READ snapshotSize CONSTANT)
     Q_PROPERTY(bool stayOnTop READ stayOnTop WRITE setStayOnTop NOTIFY stayOnTopChanged)
+    Q_PROPERTY(bool comparisonPin READ comparisonPin NOTIFY comparisonPinChanged)
 public:
-    PinnedImageWindow(const QImage &image, QQmlEngine *engine);
+    PinnedImageWindow(const QImage &image, QQmlEngine *engine, QScreen *comparisonScreen = nullptr);
+    static bool hasVisibleComparisonPin();
+    bool comparisonPin() const
+    {
+        return m_comparisonPin;
+    }
+    Q_INVOKABLE bool startPinMove();
+    Q_INVOKABLE void moveComparisonPin(qreal dx, qreal dy);
+    Q_INVOKABLE void beginComparisonResize(const QPointF &pointer);
+    Q_INVOKABLE void resizeComparisonPin(bool fromLeft, bool fromTop, const QPointF &pointer);
     ~PinnedImageWindow() override;
     QUrl imageSource() const;
     QSize snapshotSize() const { return m_image.size(); }
@@ -57,11 +68,14 @@ Q_SIGNALS:
     void extractingTextChanged();
     void textExtractionStatus(const QString &message);
     void stayOnTopChanged();
+    void comparisonPinChanged();
     void imageCopied();
     void saveFinished(const QString &message, bool success);
 protected:
     bool event(QEvent *event) override;
 private:
+    void prepareComparisonPin(QScreen *targetScreen);
+    void setComparisonPosition(const QPoint &position);
     void showExtractedText(const QString &text);
     void extractTextRegion(const QRect &area, const QString &language);
     void setWordSelection(int index, bool extend);
@@ -83,4 +97,9 @@ private:
     const QString m_providerId;
     QPointer<QQmlEngine> m_sharedEngine;
     QPointer<QObject> m_saveDialog;
+    std::unique_ptr<QEventLoopLocker> m_comparisonLocker;
+    QRect m_comparisonResizeStart;
+    QPointF m_comparisonResizePointer;
+    QPoint m_comparisonPosition;
+    bool m_comparisonPin = false;
 };

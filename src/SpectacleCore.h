@@ -30,7 +30,9 @@
 #include <memory>
 
 class RecordingCountdownWindow;
+class CaptureThumbnailWindow;
 class QAction;
+class QMediaPlayer;
 namespace NkShot { class StatusNotifierAvailability; }
 class SpectacleCore : public QObject
 {
@@ -178,6 +180,11 @@ private:
 
     void takeNewScreenshot(ImagePlatform::GrabMode grabMode, int timeout, bool includePointer, bool includeDecorations, bool includeShadow);
     void setExportImage(const QImage &image);
+    void showCaptureThumbnail(const QImage &image);
+    void layoutCaptureThumbnails();
+    void setCaptureThumbnailsVisible(bool visible);
+    void prepareShutterSound();
+    void playShutterSound();
     void showViewerIfGuiMode(bool minimized = false);
     void doNotify(ScreenCapture type, const ExportManager::Actions &actions, const QUrl &saveUrl);
     ImagePlatform::GrabMode toGrabMode(CaptureModeModel::CaptureMode captureMode, bool transientOnly) const;
@@ -211,6 +218,8 @@ private:
     std::unique_ptr<VideoPlatform> m_videoPlatform;
     std::unique_ptr<QQmlEngine> m_engine;
     std::unique_ptr<RecordingCountdownWindow> m_recordingCountdown;
+    QList<CaptureThumbnailWindow *> m_captureThumbnails;
+    std::unique_ptr<QMediaPlayer> m_shutterSound;
     std::unique_ptr<NkShot::StatusNotifierAvailability> m_statusNotifierAvailability;
     QPointer<QAction> m_recordingTrayAction;
     QPointer<QAction> m_recordingPauseAction;

@@ -96,6 +96,8 @@ target_sources(spectacle PRIVATE
     Gui/ImageCopyEditor.cpp
     Gui/PinnedImageWindow.cpp
     Gui/PinnedImageWindow.h
+    Gui/CaptureThumbnailWindow.cpp
+    Gui/CaptureThumbnailWindow.h
     Gui/PortableAnnotationViewport.cpp
     Gui/PortableAnnotationViewport.h
     Gui/CaptureWindow.cpp
@@ -316,6 +318,9 @@ qt_target_qml_sources(spectacle
     Gui/ImageExportPopup.qml
     Gui/ImageCopyEditor.qml
     Gui/PinnedImage.qml
+    Gui/ComparisonPin.qml
+    Gui/CaptureThumbnail.qml
+    Gui/ContinuousCornerSurface.qml
     Gui/MediaDropTarget.qml
     Gui/ViewerPage.qml
     Gui/ViewerWindowControls.qml
@@ -326,6 +331,12 @@ qt_add_resources(spectacle window-controls
     PREFIX /nkshot/platform
     BASE Gui
     FILES Gui/NativeWindowControls.qml
+)
+
+qt_add_resources(spectacle capture-sounds
+    PREFIX /nkshot/sounds
+    BASE sounds
+    FILES sounds/camera-shutter.wav
 )
 
 qt_import_qml_plugins(spectacle)

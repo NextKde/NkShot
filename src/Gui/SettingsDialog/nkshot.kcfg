@@ -38,6 +38,16 @@
         </choices>
         <default>TakeNewScreenshot</default>
     </entry>
+    <entry name="playShutterSound" type="Bool">
+        <label>Play shutter sound after taking a screenshot</label>
+        <default>true</default>
+    </entry>
+    <entry name="captureThumbnailSeconds" type="Int">
+        <label>Screenshot preview duration</label>
+        <default>60</default>
+        <min>1</min>
+        <max>300</max>
+    </entry>
     <entry name="autoSaveImage" type="Bool">
         <label>Save screenshot automatically after it is taken</label>
         <default>false</default>
