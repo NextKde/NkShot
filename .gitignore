@@ -27,6 +27,8 @@ CMakeLists.txt.user*
 /cmake-build*
 .cache
 .flatpak-builder
+__pycache__/
+*.pyc
 
 # Local build environment, not part of the source tree
 /nkshot-*.png
