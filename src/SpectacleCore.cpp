@@ -12,8 +12,10 @@
 #include "Config.h"
 #include "ExportManager.h"
 #include "Geometry.h"
+#include "Gui/CaptureThumbnailWindow.h"
 #include "Gui/CaptureWindow.h"
 #include "Gui/ColorPickResultWindow.h"
+#include "Gui/ImageCopyEditor.h"
 #include "Gui/InlineMessageModel.h"
 #include "Gui/PinnedImageWindow.h"
 #include "Gui/QuickNoteWindow.h"
@@ -52,14 +54,15 @@
 
 #include <KLocalizedQmlContext>
 #include <QApplication>
+#include <QAudioOutput>
 #include <QClipboard>
 #include <QCommandLineParser>
 #include <QDBusConnection>
 #include <QDBusMessage>
 #include <QDir>
-#include <QScopeGuard>
 #include <QDrag>
 #include <QKeySequence>
+#include <QMediaPlayer>
 #include <QMetaObject>
 #include <QMimeData>
 #include <QMovie>
@@ -68,6 +71,7 @@
 #include <QQmlComponent>
 #include <QQmlContext>
 #include <QQmlEngine>
+#include <QScopeGuard>
 #include <QScopedPointer>
 #include <QScreen>
 #include <QSystemTrayIcon>
@@ -146,6 +150,7 @@ SpectacleCore::SpectacleCore(QObject *parent)
         const auto epoch=m_captureEpoch;
         QMetaObject::invokeMethod(this,[this,epoch] {
             if(epoch!=m_captureEpoch) return;
+            setCaptureThumbnailsVisible(false);
             ++m_pendingImageGrabs;
             ++m_imageGrabSerial;
             m_imagePlatform->doGrab(ImagePlatform::ShutterMode::Immediate,m_lastGrabMode,m_lastIncludePointer,m_lastIncludeDecorations,m_lastIncludeShadow);
@@ -224,7 +229,11 @@ SpectacleCore::SpectacleCore(QObject *parent)
                 && exportActions.testFlag(ExportManager::UserAction) //
                 && Settings::quitAfterSaveCopyExport();
             m_returnToViewer &= !willQuit;
-            showViewerIfGuiMode();
+            const auto image = m_annotationDocument->renderToImage();
+            if (!image.isNull()) {
+                playShutterSound();
+            }
+            showCaptureThumbnail(image);
             SpectacleWindow::setTitleForAll(SpectacleWindow::Unsaved);
             if (m_startMode != StartMode::Background) {
                 ExportManager::instance()->scanQRCode();
@@ -253,7 +262,10 @@ SpectacleCore::SpectacleCore(QObject *parent)
         ExportManager::instance()->updateTimestamp();
         m_returnToViewer = true;
         setVideoMode(false);
-        showViewerIfGuiMode();
+        if (!image.isNull()) {
+            playShutterSound();
+        }
+        showCaptureThumbnail(image);
         SpectacleWindow::setTitleForAll(SpectacleWindow::Unsaved);
         if (m_startMode != StartMode::Background) {
             ExportManager::instance()->scanQRCode();
@@ -325,13 +337,18 @@ SpectacleCore::SpectacleCore(QObject *parent)
         }
         }
     };
-    connect(imagePlatform, &ImagePlatform::newScreenshotFailed, this, [onScreenshotOrRecordingFailed, finishGrab](const QString message) {
+    connect(imagePlatform, &ImagePlatform::newScreenshotFailed, this, [this, onScreenshotOrRecordingFailed, finishGrab](const QString message) {
         const auto grabCompletion = finishGrab();
+        setCaptureThumbnailsVisible(true);
         auto uiMessage = i18nc("@info", "An error occurred while taking a screenshot.");
         onScreenshotOrRecordingFailed(message, uiMessage, &SpectacleCore::dbusScreenshotFailed);
     });
     connect(imagePlatform, &ImagePlatform::newScreenshotCanceled, this, [this, finishGrab]() {
         const auto grabCompletion = finishGrab();
+        setCaptureThumbnailsVisible(true);
+        if (!m_captureThumbnails.isEmpty() && isGuiNull() && m_startMode == StartMode::Gui) {
+            return;
+        }
         if (m_startMode != StartMode::Gui || !m_returnToViewer || isGuiNull()) {
             Q_EMIT allDone();
             return;
@@ -444,6 +461,9 @@ SpectacleCore::SpectacleCore(QObject *parent)
         }
 
         if (isGuiNull()) {
+            if (!m_captureThumbnails.isEmpty() && m_startMode == StartMode::Gui && m_returnToViewer) {
+                return;
+            }
             if (m_cliOptions[CommandLineOptions::NoNotify]) {
                 // if we notify, we Q_EMIT allDone only if the user either dismissed the notification or pressed
                 // the "Open" button, otherwise the app closes before it can react to it.
@@ -1159,6 +1179,8 @@ void SpectacleCore::takeNewScreenshot(ImagePlatform::GrabMode grabMode, int time
 
     if(m_videoPlatform->preparation()->phase()!=NkShot::RecordingPreparation::Idle
         && m_videoPlatform->preparation()->phase()!=NkShot::RecordingPreparation::Recording) cancelPendingRecording();
+    prepareShutterSound();
+
     const auto captureEpoch=++m_captureEpoch;
     QuickNoteWindow::hideDraftsForCapture();
     // Clear when a new screenshot is taken to avoid overwriting
@@ -1177,6 +1199,7 @@ void SpectacleCore::takeNewScreenshot(ImagePlatform::GrabMode grabMode, int time
         && m_imagePlatform->supportedShutterModes().testFlag(ImagePlatform::OnClick)
     ) {
         SpectacleWindow::setVisibilityForAll(QWindow::Hidden);
+        setCaptureThumbnailsVisible(false);
         ++m_pendingImageGrabs;
         ++m_imageGrabSerial;
         m_imagePlatform->doGrab(ImagePlatform::ShutterMode::OnClick, m_lastGrabMode, m_lastIncludePointer, m_lastIncludeDecorations, m_lastIncludeShadow);
@@ -1206,6 +1229,7 @@ void SpectacleCore::takeNewScreenshot(ImagePlatform::GrabMode grabMode, int time
         SpectacleWindow::setVisibilityForAll(QWindow::Hidden);
         QTimer::singleShot(timeout, this, [this,captureEpoch]() {
             if(captureEpoch!=m_captureEpoch) return;
+            setCaptureThumbnailsVisible(false);
             ++m_pendingImageGrabs;
             ++m_imageGrabSerial;
             m_imagePlatform->doGrab(ImagePlatform::ShutterMode::Immediate, m_lastGrabMode, m_lastIncludePointer, m_lastIncludeDecorations, m_lastIncludeShadow);
@@ -1237,6 +1261,11 @@ void SpectacleCore::cancelScreenshot()
         cancelPendingRecording();return;
     }
     ++m_captureEpoch;
+    setCaptureThumbnailsVisible(true);
+    if (!m_captureThumbnails.isEmpty() && !ViewerWindow::instance() && m_startMode == StartMode::Gui) {
+        deleteWindows();
+        return;
+    }
     if (m_startMode != StartMode::Gui || !m_returnToViewer) {
         Q_EMIT allDone();
         return;
@@ -1369,6 +1398,89 @@ void SpectacleCore::showErrorMessage(const QString &message)
     if (m_startMode == StartMode::Gui || m_startMode == StartMode::DBus) {
         KMessageBox::error(nullptr, message);
     }
+}
+
+void SpectacleCore::showCaptureThumbnail(const QImage &image)
+{
+    if (m_startMode != StartMode::Gui || !m_returnToViewer || image.isNull()) {
+        setCaptureThumbnailsVisible(true);
+        return;
+    }
+    auto *screen = m_captureThumbnails.isEmpty() ? QGuiApplication::screenAt(QCursor::pos()) : m_captureThumbnails.first()->screen();
+    if (!screen) {
+        screen = QGuiApplication::primaryScreen();
+    }
+    auto *thumbnail = new CaptureThumbnailWindow(image, getQmlEngine(), screen, Settings::captureThumbnailSeconds() * 1000);
+    if (!thumbnail->rootObject()) {
+        delete thumbnail;
+        setCaptureThumbnailsVisible(true);
+        return;
+    }
+    constexpr qsizetype maxThumbnails = 3;
+    if (m_captureThumbnails.size() >= maxThumbnails) {
+        m_captureThumbnails.takeLast()->retire();
+    }
+    m_captureThumbnails.prepend(thumbnail);
+    connect(thumbnail, &CaptureThumbnailWindow::retired, this, [this, thumbnail] {
+        if (m_captureThumbnails.removeOne(thumbnail)) {
+            layoutCaptureThumbnails();
+        }
+    });
+    connect(thumbnail, &CaptureThumbnailWindow::openViewerRequested, this, [this, thumbnail, captureEpoch = m_captureEpoch] {
+        if (m_captureThumbnails.first() == thumbnail && captureEpoch == m_captureEpoch && m_startMode == StartMode::Gui && m_returnToViewer) {
+            showViewerIfGuiMode();
+            return;
+        }
+        auto *editor = new ImageCopyEditor(thumbnail->image(), getQmlEngine());
+        if (editor->status() != QQuickView::Ready) {
+            delete editor;
+            return;
+        }
+        editor->setScreen(thumbnail->screen());
+        editor->show();
+        editor->requestActivate();
+    });
+    setCaptureThumbnailsVisible(true);
+    layoutCaptureThumbnails();
+}
+
+void SpectacleCore::layoutCaptureThumbnails()
+{
+    constexpr int windowSpacing = 4;
+    int offset = 0;
+    for (auto *thumbnail : std::as_const(m_captureThumbnails)) {
+        thumbnail->setStackOffset(offset, !Settings::reduceUiMotion());
+        offset += thumbnail->height() + windowSpacing;
+    }
+}
+
+void SpectacleCore::setCaptureThumbnailsVisible(bool visible)
+{
+    for (auto *thumbnail : std::as_const(m_captureThumbnails)) {
+        thumbnail->setVisible(visible);
+    }
+}
+
+void SpectacleCore::prepareShutterSound()
+{
+    if (m_startMode == StartMode::Background || !Settings::playShutterSound() || m_shutterSound) {
+        return;
+    }
+    m_shutterSound = std::make_unique<QMediaPlayer>();
+    auto *audioOutput = new QAudioOutput(m_shutterSound.get());
+    audioOutput->setVolume(0.75f);
+    m_shutterSound->setAudioOutput(audioOutput);
+    m_shutterSound->setSource(QUrl(u"qrc:/nkshot/sounds/camera-shutter.wav"_s));
+}
+
+void SpectacleCore::playShutterSound()
+{
+    if (m_startMode == StartMode::Background || !Settings::playShutterSound()) {
+        return;
+    }
+    prepareShutterSound();
+    m_shutterSound->stop();
+    m_shutterSound->play();
 }
 
 void SpectacleCore::showViewerIfGuiMode(bool minimized)

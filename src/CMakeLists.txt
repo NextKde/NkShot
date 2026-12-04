@@ -96,6 +96,8 @@ target_sources(spectacle PRIVATE
     Gui/ImageCopyEditor.cpp
     Gui/PinnedImageWindow.cpp
     Gui/PinnedImageWindow.h
+    Gui/CaptureThumbnailWindow.cpp
+    Gui/CaptureThumbnailWindow.h
     Gui/PortableAnnotationViewport.cpp
     Gui/PortableAnnotationViewport.h
     Gui/CaptureWindow.cpp
@@ -245,10 +247,7 @@ qt_target_qml_sources(spectacle
     Gui/AnnotationsToolBarContents.qml
     Gui/ButtonGrid.qml
     Gui/CancelAction.qml
-    Gui/CaptureModeButtonsColumn.qml
-    Gui/CaptureOptions.qml
     Gui/CaptureOverlay.qml
-    Gui/CaptureSettingsColumn.qml
     Gui/CopyImageAction.qml
     Gui/CopyLocationAction.qml
     Gui/DashedOutline.qml
@@ -263,26 +262,21 @@ qt_target_qml_sources(spectacle
     Gui/FloatingToolBar.qml
     Gui/GlassMenu.qml
     Gui/GlassMenuItem.qml
-    Gui/ModeButton.qml
     Gui/SceenshotModeMenu.qml
     Gui/Handle.qml
-    Gui/HelpMenuButton.qml
     Gui/InlineMessageList.qml
     Gui/Magnifier.qml
     Gui/SymbolLabel.qml
     Gui/SymbolMap.js
     Gui/SymbolMenuItem.qml
-    Gui/NewScreenshotToolButton.qml
     Gui/OcrAction.qml
     Gui/OptionsGlassMenu.qml
     Gui/OptionsMenuButton.qml
     Gui/Outline.qml
     Gui/QmlUtils.qml
     Gui/RecordAction.qml
-    Gui/RecordingModeButtonsColumn.qml
     Gui/RecordingModeGlassMenu.qml
     Gui/RecordingModeMenuButton.qml
-    Gui/RecordingSettingsColumn.qml
     Gui/BeautifyImagePopup.qml
     Gui/FrameInspectionWindow.qml
     Gui/ImageCombineWindow.qml
@@ -293,12 +287,10 @@ qt_target_qml_sources(spectacle
     Gui/CropPreviewOverlay.qml
     Gui/RecentMediaPopup.qml
     Gui/VideoClipPopup.qml
-    Gui/RecordOptions.qml
     Gui/SaveAction.qml
     Gui/SaveAsAction.qml
     Gui/ScreenshotModeMenuButton.qml
     Gui/ScreenshotView.qml
-    Gui/ShortcutsTextBox.qml
     Gui/SizeLabel.qml
     Gui/TextContextMenuConnection.qml
     Gui/TtToolButton.qml
@@ -309,13 +301,14 @@ qt_target_qml_sources(spectacle
     Gui/OcrText.qml
     Gui/ScrollCapture.qml
     Gui/ImageViewportNavigation.qml
-    Gui/PopupCheckBox.qml
     Gui/PopupSlider.qml
     Gui/TextCoverPopup.qml
     Gui/ImageAdjustmentsPopup.qml
     Gui/ImageExportPopup.qml
     Gui/ImageCopyEditor.qml
     Gui/PinnedImage.qml
+    Gui/CaptureThumbnail.qml
+    Gui/ContinuousCornerSurface.qml
     Gui/MediaDropTarget.qml
     Gui/ViewerPage.qml
     Gui/ViewerWindowControls.qml
@@ -326,6 +319,12 @@ qt_add_resources(spectacle window-controls
     PREFIX /nkshot/platform
     BASE Gui
     FILES Gui/NativeWindowControls.qml
+)
+
+qt_add_resources(spectacle capture-sounds
+    PREFIX /nkshot/sounds
+    BASE sounds
+    FILES sounds/camera-shutter.wav
 )
 
 qt_import_qml_plugins(spectacle)
