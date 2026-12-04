@@ -430,7 +430,7 @@ QQC.Popup {
         RowLayout {
             Layout.fillWidth: true
             visible: root.detailsVisible
-            PopupCheckBox {
+            Kos.LiquidCheckBox {
                 id: privacyCover
                 objectName: "nkshotClipPrivacyEnabled"
                 Layout.fillWidth: true
@@ -470,7 +470,7 @@ QQC.Popup {
             font: root.font
             color: Kos.AppTheme.mutedText
         }
-        PopupCheckBox {
+        Kos.LiquidCheckBox {
             id: includeAudio
             objectName: "nkshotClipIncludeAudio"
             Layout.fillWidth: true

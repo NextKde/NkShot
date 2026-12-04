@@ -90,7 +90,7 @@ Item {
                 Accessible.role: Accessible.StaticText
             }
         }
-        PopupCheckBox {
+        Kos.LiquidCheckBox {
             objectName: "nkshotScrollCollect"
             visible: root.phase === 2
             Layout.fillWidth: true
@@ -119,7 +119,7 @@ Item {
                     enabled: scrollWindow.previewSize.width > 0
                     onClicked: root.inspectPixels = !root.inspectPixels
                 }
-                PopupCheckBox {
+                Kos.LiquidCheckBox {
                     objectName: "nkshotScrollShowSeams"
                     palette.buttonText: Kos.AppTheme.paletteText
                     palette.text: Kos.AppTheme.paletteText

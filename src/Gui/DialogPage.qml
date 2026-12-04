@@ -22,35 +22,21 @@ EmptyPage {
     palette.button: Kos.AppTheme.controlBackground
     padding: 20
     background: Rectangle { color: Kos.AppTheme.contentBackground }
-    component StartupButton: Kos.LiquidActionButton {
-        id: button
-        materialForm: true
-        implicitHeight: 30
-        implicitWidth: captionMetrics.advanceWidth(text) + icon.width + spacing + leftPadding + rightPadding
-        FontMetrics { id: captionMetrics; font: button.font }
-        font.pixelSize: 13
-        // Embedded page actions use the same neutral fill as the setup controls.
-        surfaceColor: Kos.AppTheme.controlBackground
-        leftPadding: 12
-        rightPadding: 12
-        spacing: 4
-        icon.width: 16
-        icon.height: 16
-        icon.color: textColor
-        contentItem: SymbolLabel { control: parent }
-        reduceMotion: Settings.reduceUiMotion
-    }
     component ConfigHelpButtonRow : Row {
         spacing: Kirigami.Units.mediumSpacing
-        StartupButton {
-            icon.name: "configure"
+        Kos.LiquidActionButton {
+            materialForm: true
+            implicitHeight: 30
+            reduceMotion: Settings.reduceUiMotion
             text: i18n("Configure NkShot…")
             onClicked: contextWindow.showPreferencesDialog()
         }
-        StartupButton {
+        Kos.LiquidActionButton {
             id: startupMore
             objectName: "nkshotStartupMore"
-            icon.name: "view-more-symbolic"
+            materialForm: true
+            implicitHeight: 30
+            reduceMotion: Settings.reduceUiMotion
             text: i18nc("@action:menu", "More")
             checkable: true
             checked: startupMenu.visible

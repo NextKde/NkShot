@@ -21,17 +21,9 @@ QQC.Pane {
     }
     Shortcut {sequence: "Left"; enabled: root.navigationIndex > 0; onActivated: root.step(-1)}
     Shortcut {sequence: "Right"; enabled: root.navigationIndex >= 0 && root.navigationIndex + 1 < root.session.frameCount; onActivated: root.step(1)}
-    component Action: QQC.Button {
-        id: control
-        implicitHeight: 36
-        opacity: enabled ? 1 : 0.45
-        leftPadding: 14; rightPadding: 14
-        font: root.font
-        background: Kos.KosSurface {
-            fillColor: Kos.AppTheme.controlBackground
-            radius: 10; elevation: 0; strokeWidth: 0
-            hovered: control.hovered; pressed: control.down; focused: control.visualFocus
-        }
+    component Action: Kos.LiquidActionButton {
+        materialForm: true
+        implicitHeight: 30
     }
     contentItem: ColumnLayout {
         spacing: 12

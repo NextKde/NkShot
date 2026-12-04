@@ -61,16 +61,9 @@ QQC.Pane {
         target: combineWindow
         function onActiveFocusItemChanged() { root.revealFocus(combineWindow.activeFocusItem) }
     }
-    component Action: QQC.Button {
-        id: control
-        implicitHeight: 36
-        leftPadding: 12; rightPadding: 12
-        font: root.font
-        background: Kos.KosSurface {
-            fillColor: Kos.AppTheme.controlBackground
-            radius: 9; elevation: 0; strokeWidth: 0
-            hovered: control.hovered; pressed: control.down; focused: control.visualFocus
-        }
+    component Action: Kos.LiquidActionButton {
+        materialForm: true
+        implicitHeight: 30
     }
     component Selector: QQC.ComboBox {
         id: control

@@ -198,7 +198,7 @@ Kos.LiquidDialog {
                             spacing: 6
                             Repeater {
                                 model: root.session ? root.session.candidates : []
-                                delegate: PopupCheckBox {
+                                delegate: Kos.LiquidCheckBox {
                                     id: matchBox
                                     required property int index
                                     required property var modelData

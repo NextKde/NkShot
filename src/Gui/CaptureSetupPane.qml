@@ -41,30 +41,9 @@ QQC.Pane {
     palette.window: Kos.AppTheme.contentBackground
     palette.highlight: Kos.AppTheme.accent
     palette.highlightedText: Kos.AppTheme.accentText
-    component Option : QQC.CheckBox {
+    component Option : Kos.LiquidCheckBox {
         Layout.fillWidth: true
-        font: root.font
-        padding: 2
-        spacing: 10
-        indicator: Rectangle {
-            implicitWidth: 18; implicitHeight: 18
-            x: parent.mirrored ? parent.width - width - parent.rightPadding : parent.leftPadding
-            y: (parent.height - height) / 2
-            radius: 5
-            color: parent.checked ? Kos.AppTheme.accent : Kos.AppTheme.controlBackground
-            border.width: parent.activeFocus ? 2 : 1
-            border.color: parent.activeFocus ? Kos.AppTheme.accent : Kos.AppTheme.mutedText
-            Text { anchors.centerIn: parent; text: "✓"; visible: parent.parent.checked; color: Kos.AppTheme.accentText; font: root.font }
-        }
-        contentItem: Text {
-            text: parent.text
-            font: parent.font
-            color: parent.enabled ? Kos.AppTheme.text : Kos.AppTheme.mutedText
-            leftPadding: parent.mirrored ? 0 : parent.indicator.width + parent.spacing
-            rightPadding: parent.mirrored ? parent.indicator.width + parent.spacing : 0
-            verticalAlignment: Text.AlignVCenter
-            wrapMode: Text.WordWrap
-        }
+        textWrapMode: Text.WordWrap
     }
     Connections {
         target: root.captureModes && typeof root.captureModes.modelReset === "function" ? root.captureModes : null

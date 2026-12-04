@@ -84,42 +84,6 @@ EmptyPage {
     LayoutMirroring.enabled: Qt.application.layoutDirection === Qt.RightToLeft
     LayoutMirroring.childrenInherit: true
 
-    // Primary actions stay visible; the original secondary actions remain
-    // available in More rather than competing with the image being edited.
-    component ViewerButton: Kos.LiquidActionButton {
-        id: button
-        property bool primaryAction: false
-        property string symbol: ""
-        materialForm: true
-        flat: !primaryAction && !checked
-        checked: action ? action.checked : false
-        implicitHeight: QmlUtils.toolbarButtonHeight
-        implicitWidth: iconOnly ? implicitHeight
-            : Math.max(QmlUtils.toolbarButtonHeight, implicitContentWidth + leftPadding + rightPadding)
-        iconOnly: display === QQC.AbstractButton.IconOnly
-        iconSize: QmlUtils.toolbarIconSize
-        icon.width: iconSize
-        icon.height: iconSize
-        icon.color: textColor
-        highlighted: primaryAction
-        leftPadding: iconOnly ? (height - iconSize) / 2 : 12
-        rightPadding: leftPadding
-        reduceMotion: Settings.reduceUiMotion
-        enabled: !header.captureBusy && (!action || action.enabled)
-        display: root.width < 720 ? QQC.AbstractButton.IconOnly : QQC.AbstractButton.TextBesideIcon
-        contentItem: SymbolLabel {
-            control: button
-            symbol: button.symbol
-                || (button.action && button.action.symbol !== undefined ? button.action.symbol : "")
-                || button.icon.name
-            color: button.textColor
-            iconSize: button.iconSize
-        }
-        QQC.ToolTip.text: text
-        QQC.ToolTip.visible: (hovered || pressed) && iconOnly
-        QQC.ToolTip.delay: Kirigami.Units.toolTipDelay
-    }
-
     Kos.KosWindowResizeHandles {
         parent: root
         targetWindow: root.hostWindow
@@ -137,7 +101,16 @@ EmptyPage {
         rightPadding: 10.5
         topPadding: 10
         bottomPadding: 10
-        background: Rectangle { color: Kos.AppTheme.contentSecondaryBackground }
+        background: Rectangle {
+            id: headerBackgroundRect
+            color: Kos.AppTheme.contentSecondaryBackground
+        }
+        Item {
+            visible: false
+            QQC.ToolButton { id: editActionHost; action: EditAction {} }
+            QQC.ToolButton { id: copyActionHost; action: CopyImageAction {} }
+            QQC.ToolButton { id: saveActionHost; action: SaveAction {} }
+        }
         // Keep input above the toolbar itself and below its interactive controls.
         MouseArea {
             parent: header
@@ -156,44 +129,46 @@ EmptyPage {
         }
         contentItem: RowLayout {
             z: 1
-            spacing: 6
-            ViewerButton {
-                symbol: "camera-photo"
-                display: root.width >= 960 ? QQC.AbstractButton.TextBesideIcon : QQC.AbstractButton.IconOnly
-                text: i18nc("@action", "New Screenshot")
-                Accessible.role: Accessible.ButtonMenu
-                onClicked: ScreenshotModeMenu.popup(this)
+            spacing: 8
+            Kos.LiquidActionButtonGroup {
+                id: leftPrimaryGroup
+                materialForm: false
+                backdrop: headerBackdrop
+                icons: ["camera", "pencil"]
+                labels: [
+                    i18nc("@action", "New Screenshot"),
+                    editActionHost.action.checked ? i18nc("@action", "Hide editing tools") : i18nc("@action", "Show editing tools")
+                ]
+                objectNames: ["nkshotNewScreenshot", "nkshotToggleEditing"]
+                enabledActions: [!header.captureBusy, !header.captureBusy && editActionHost.action.enabled]
+                checkedActions: [false, editActionHost.action.checked]
+                onTriggered: index => {
+                    if (index === 0) {
+                        ScreenshotModeMenu.popup(leftPrimaryGroup)
+                    } else {
+                        editActionHost.action.trigger()
+                    }
+                }
             }
-            QQC.ToolSeparator { Layout.preferredHeight: 24 }
-            TtToolButton {
-                objectName: "nkshotToggleEditing"
-                visible: action.enabled
-                display: QQC.AbstractButton.IconOnly
-                action: EditAction {}
-                QQC.ToolTip.text: checked ? i18nc("@action", "Hide editing tools") : i18nc("@action", "Show editing tools")
-            }
-            RowLayout {
+            Kos.LiquidActionButtonGroup {
+                id: historyGroup
                 objectName: "nkshotHistoryControls"
                 visible: root.editingImage
-                spacing: 2
-                Layout.leftMargin: 6
-                TtToolButton {
-                    objectName: "nkshotUndo"
-                    display: QQC.AbstractButton.IconOnly
-                    text: i18nc("@action", "Undo")
-                    symbol: "edit-undo"
-                    enabled: SpectacleCore.annotationDocument.undoStackDepth > 0
-                    autoRepeat: true
-                    onClicked: SpectacleCore.annotationDocument.undo()
-                }
-                TtToolButton {
-                    objectName: "nkshotRedo"
-                    display: QQC.AbstractButton.IconOnly
-                    text: i18nc("@action", "Redo")
-                    symbol: "edit-redo"
-                    enabled: SpectacleCore.annotationDocument.redoStackDepth > 0
-                    autoRepeat: true
-                    onClicked: SpectacleCore.annotationDocument.redo()
+                materialForm: false
+                backdrop: headerBackdrop
+                icons: ["arrow_uturn_left", "arrow_uturn_right"]
+                labels: [i18nc("@action", "Undo"), i18nc("@action", "Redo")]
+                objectNames: ["nkshotUndo", "nkshotRedo"]
+                enabledActions: [
+                    !header.captureBusy && SpectacleCore.annotationDocument.undoStackDepth > 0,
+                    !header.captureBusy && SpectacleCore.annotationDocument.redoStackDepth > 0
+                ]
+                onTriggered: index => {
+                    if (index === 0) {
+                        SpectacleCore.annotationDocument.undo()
+                    } else {
+                        SpectacleCore.annotationDocument.redo()
+                    }
                 }
             }
             Item { Layout.fillWidth: true; Layout.minimumWidth: 8 }
@@ -223,25 +198,34 @@ EmptyPage {
                 visible: !SpectacleCore.videoMode
                 active: visible
                 sourceComponent: zoomControlsComponent
-                Layout.rightMargin: 8
             }
-            ViewerButton {
-                visible: action.enabled
-                action: CopyImageAction {}
-            }
-            ViewerButton {
-                visible: action.enabled
-                primaryAction: true
-                action: SaveAction {}
-            }
-            ViewerButton {
+            Kos.LiquidActionButtonGroup {
                 id: moreButton
-                objectName: "nkshotViewerMore"
-                text: i18nc("@action", "More")
-                symbol: "view-more-symbolic"
-                display: QQC.AbstractButton.IconOnly
-                Accessible.role: Accessible.ButtonMenu
-                onClicked: moreMenu.popup(moreButton, moreButton.width - moreMenu.width, moreButton.height + 6)
+                objectName: "nkshotViewerActions"
+                materialForm: false
+                backdrop: headerBackdrop
+                icons: ["square_on_square", "arrow_down_doc", "ellipsis"]
+                labels: [
+                    copyActionHost.action.text,
+                    saveActionHost.action.text,
+                    i18nc("@action", "More")
+                ]
+                objectNames: ["nkshotCopyImage", "nkshotSaveImage", "nkshotViewerMore"]
+                enabledActions: [
+                    !header.captureBusy && copyActionHost.action.enabled,
+                    !header.captureBusy && saveActionHost.action.enabled,
+                    !header.captureBusy
+                ]
+                checkedActions: [false, false, moreMenu.visible]
+                onTriggered: index => {
+                    if (index === 0) {
+                        copyActionHost.action.trigger()
+                    } else if (index === 1) {
+                        saveActionHost.action.trigger()
+                    } else {
+                        moreMenu.popup(moreButton, moreButton.width - moreMenu.width, moreButton.height + 6)
+                    }
+                }
                 GlassMenu {
                     id: moreMenu
                     objectName: "nkshotMoreMenu"
@@ -458,37 +442,15 @@ EmptyPage {
         z: 3
     }
 
-    component EditorSurface: Kos.LiquidPanelSurface {
-        // Dense frost over the image, with one contour for both body and shadow.
-        backdrop: editorBackdrop
-        reduceTransparency: Kos.AppTheme.reduceTransparency || !Settings.useLiquidMaterial
-        cornerRadius: 14
-        tintColor: Kos.AppTheme.contentBackground
-        tintStrength: 0.88
-        blurStrength: 1.0
-        refractionStrength: 0.5
-        materialOpacity: 1
-        shadowEnabled: false
-        layer.enabled: GraphicsInfo.api !== GraphicsInfo.Software
-        layer.effect: MultiEffect {
-            shadowEnabled: true
-            shadowOpacity: 0.10
-            shadowBlur: 0.25
-            shadowVerticalOffset: 2
-            blurMax: 12
-            autoPaddingEnabled: true
-        }
-    }
-
-    component FloatingPanel: QQC.Pane {
-        padding: 10
-        z: 2
-        background: EditorSurface {}
-    }
-
-    FloatingPanel {
+    Kos.LiquidActionButtonGroup {
         id: annotationsToolBar
         objectName: "nkshotFloatingTools"
+        z: 2
+        materialForm: false
+        vertical: root.verticalTools
+        buttonSize: 36
+        iconSize: 19
+        backdrop: editorBackdrop
         x: root.boundedPosition(root.verticalTools
             ? root.imageBounds.x >= width + root.overlayInset * 2
                 ? root.imageBounds.x - width - root.overlayInset
@@ -499,96 +461,178 @@ EmptyPage {
             : root.smallImage ? parent.height - height - root.canvasInset
             : root.imageBounds.y + root.imageBounds.height - height - root.overlayInset, height, parent.height)
         visible: root.editingImage
-        contentItem: GridLayout {
-            columns: root.verticalTools ? 1 : 3
-            rowSpacing: 10
-            columnSpacing: 10
-            AnnotationsToolBarContents {
-                editorDocument: SpectacleCore.annotationDocument
-                id: annotationsToolBarContents
-                displayMode: QQC.AbstractButton.IconOnly
-                // Keep one dimension unlimited while switching orientation.
-                flow: Grid.LeftToRight
-                columns: root.verticalTools ? 1 : 8
-                rows: -1
-                spacing: 6
-                paletteMode: true
-                essentialsOnly: true
-                showUndoRedo: false
-                showNoneButton: true
+
+        readonly property int activeToolType: SpectacleCore.annotationDocument.tool.type
+        readonly property bool extraToolSelected: activeToolType === AnnotationTool.HighlighterTool
+            || activeToolType === AnnotationTool.LineTool
+            || activeToolType === AnnotationTool.EllipseTool
+            || activeToolType === AnnotationTool.NumberTool
+
+        function selectTool(type) {
+            SpectacleCore.annotationDocument.tool.type = activeToolType === type
+                ? AnnotationTool.NoTool : type
+        }
+
+        icons: ["cursor_rays", "scribble", "arrow_up_right", "rectangle", "textformat", "drop", "square_grid_2x2", "crop", "ellipsis", "gear"]
+        labels: [
+            i18nc("@action:intoolbar", "Select"),
+            i18nc("@action:intoolbar freehand tool", "Freehand"),
+            i18nc("@action:intoolbar arrow tool", "Arrow"),
+            i18nc("@action:intoolbar rectangle tool", "Rectangle"),
+            i18nc("@action:intoolbar text tool", "Text"),
+            i18nc("@action:intoolbar blur tool", "Blur"),
+            i18nc("@action:intoolbar pixelate tool", "Pixelate"),
+            i18nc("@action:intoolbar crop tool", "Crop"),
+            i18nc("@action", "More tools"),
+            i18nc("@action", "Tool properties")
+        ]
+        objectNames: [
+            "nkshotToolSelect", "nkshotToolFreehand", "nkshotToolArrow", "nkshotToolRectangle",
+            "nkshotToolText", "nkshotToolBlur", "nkshotToolPixelate", "nkshotToolCrop",
+            "nkshotMoreToolsButton", "nkshotToolProperties"
+        ]
+        enabledActions: [
+            true, true, true, true, true, true, true,
+            SpectacleCore.annotationDocument.canvasRect.width > 0,
+            true,
+            propertyContents.options !== AnnotationTool.NoOptions
+        ]
+        checkedActions: [
+            activeToolType === AnnotationTool.SelectTool,
+            activeToolType === AnnotationTool.FreehandTool,
+            activeToolType === AnnotationTool.ArrowTool,
+            activeToolType === AnnotationTool.RectangleTool,
+            activeToolType === AnnotationTool.TextTool,
+            activeToolType === AnnotationTool.BlurTool,
+            activeToolType === AnnotationTool.PixelateTool,
+            activeToolType === AnnotationTool.CropTool,
+            extraToolsMenu.visible || extraToolSelected,
+            propertiesPopup.visible
+        ]
+        onTriggered: index => {
+            const tools = [
+                AnnotationTool.SelectTool,
+                AnnotationTool.FreehandTool,
+                AnnotationTool.ArrowTool,
+                AnnotationTool.RectangleTool,
+                AnnotationTool.TextTool,
+                AnnotationTool.BlurTool,
+                AnnotationTool.PixelateTool,
+                AnnotationTool.CropTool
+            ]
+            if (index < tools.length) {
+                selectTool(tools[index])
+            } else if (index === 8) {
+                extraToolsMenu.popup()
+            } else if (index === 9) {
+                propertiesPopup.open()
             }
-            Rectangle {
-                color: Qt.alpha(Kos.AppTheme.paletteText, 0.14)
-                Layout.preferredWidth: root.verticalTools ? 20 : 1
-                Layout.preferredHeight: root.verticalTools ? 1 : 20
-                Layout.alignment: Qt.AlignCenter
+        }
+
+        GlassMenu {
+            id: extraToolsMenu
+            objectName: "nkshotExtraToolsMenu"
+            width: 220
+            x: annotationsToolBar.vertical ? annotationsToolBar.width + 8 : 8 * annotationsToolBar.buttonSize
+            y: annotationsToolBar.vertical ? 8 * annotationsToolBar.buttonSize : -height - 8
+            GlassMenuItem {
+                objectName: "nkshotExtraPan"
+                text: i18nc("@action", "Pan image")
+                icon.name: "transform-browse"
+                checkable: true
+                checked: annotationsToolBar.activeToolType === AnnotationTool.NoTool
+                onTriggered: SpectacleCore.annotationDocument.tool.type = AnnotationTool.NoTool
             }
-            TtToolButton {
-                id: propertiesButton
-                objectName: "nkshotToolProperties"
-                implicitWidth: QmlUtils.toolbarButtonHeight
-                display: QQC.AbstractButton.IconOnly
-                text: i18nc("@action", "Tool properties")
-                icon.name: "configure"
-                enabled: propertyContents.options !== AnnotationTool.NoOptions
-                onClicked: propertiesPopup.open()
-                QQC.Popup {
-                    id: propertiesPopup
-                    palette.windowText: Kos.AppTheme.paletteText
-                    palette.text: Kos.AppTheme.paletteText
-                    palette.buttonText: Kos.AppTheme.paletteText
-                    palette.base: Kos.AppTheme.contentBackground
-                    palette.button: Kos.AppTheme.controlBackground
-                    palette.light: Kos.AppTheme.border
-                    palette.mid: Kos.AppTheme.border
-                    objectName: "nkshotPropertiesPopup"
-                    parent: root.contentItem
-                    readonly property real edgeMargin: root.overlayInset
-                    readonly property real anchorGap: 12
-                    width: Math.min(root.availableWidth - 2 * edgeMargin,
-                        Math.max(propertiesHeading.implicitWidth, propertyContents.implicitWidth) + leftPadding + rightPadding)
-                    height: Math.min(root.contentItem.height - 2 * edgeMargin,
-                        propertiesHeading.implicitHeight + propertiesLayout.spacing + propertyContents.implicitHeight + topPadding + bottomPadding)
-                    x: root.boundedPosition(root.verticalTools ? annotationsToolBar.x + annotationsToolBar.width + anchorGap
-                        : annotationsToolBar.x + annotationsToolBar.width - width, width, root.contentItem.width)
-                    y: root.boundedPosition(root.verticalTools ? annotationsToolBar.y + (annotationsToolBar.height - height) / 2
-                        : annotationsToolBar.y - height - anchorGap, height, root.contentItem.height)
-                    padding: 16
-                    onClosed: propertyContents.flushPendingChanges()
-                    background: EditorSurface {}
-                    contentItem: ColumnLayout {
-                        id: propertiesLayout
-                        spacing: 12
-                        RowLayout {
-                            id: propertiesHeading
-                            Layout.fillWidth: true
-                            QQC.Label {
-                                Layout.fillWidth: true
-                                text: i18nc("@title", "Appearance")
-                                font.weight: Font.DemiBold
-                                color: Kos.AppTheme.paletteText
-                            }
-                            ViewerButton {
-                                objectName: "nkshotCloseProperties"
-                                implicitWidth: QmlUtils.toolbarButtonHeight
-                                leftPadding: 4
-                                rightPadding: 4
-                                display: QQC.AbstractButton.IconOnly
-                                icon.name: "dialog-close"
-                                text: i18nc("@action", "Close tool properties")
-                                onClicked: propertiesPopup.close()
-                            }
-                        }
-                        QQC.ScrollView {
-                            Layout.fillWidth: true
-                            Layout.fillHeight: true
-                            clip: true
-                            AnnotationOptionsToolBarContents {
-                                editorDocument: SpectacleCore.annotationDocument
-                                id: propertyContents
-                                verticalLayout: true
-                            }
-                        }
+            MenuSeparator {}
+            GlassMenuItem {
+                objectName: "nkshotExtraHighlighter"
+                text: i18nc("@action", "Highlighter")
+                icon.name: "draw-highlight"
+                checkable: true
+                checked: annotationsToolBar.activeToolType === AnnotationTool.HighlighterTool
+                onTriggered: SpectacleCore.annotationDocument.tool.type = AnnotationTool.HighlighterTool
+            }
+            GlassMenuItem {
+                objectName: "nkshotExtraLine"
+                text: i18nc("@action", "Line")
+                icon.name: "draw-line"
+                checkable: true
+                checked: annotationsToolBar.activeToolType === AnnotationTool.LineTool
+                onTriggered: SpectacleCore.annotationDocument.tool.type = AnnotationTool.LineTool
+            }
+            GlassMenuItem {
+                objectName: "nkshotExtraEllipse"
+                text: i18nc("@action", "Ellipse")
+                icon.name: "draw-ellipse"
+                checkable: true
+                checked: annotationsToolBar.activeToolType === AnnotationTool.EllipseTool
+                onTriggered: SpectacleCore.annotationDocument.tool.type = AnnotationTool.EllipseTool
+            }
+            GlassMenuItem {
+                objectName: "nkshotExtraNumber"
+                text: i18nc("@action", "Number")
+                icon.name: "draw-number"
+                checkable: true
+                checked: annotationsToolBar.activeToolType === AnnotationTool.NumberTool
+                onTriggered: SpectacleCore.annotationDocument.tool.type = AnnotationTool.NumberTool
+            }
+        }
+
+        Kos.LiquidContentPopover {
+            id: propertiesPopup
+            palette.windowText: Kos.AppTheme.paletteText
+            palette.text: Kos.AppTheme.paletteText
+            palette.buttonText: Kos.AppTheme.paletteText
+            palette.base: Kos.AppTheme.contentBackground
+            palette.button: Kos.AppTheme.controlBackground
+            palette.light: Kos.AppTheme.border
+            palette.mid: Kos.AppTheme.border
+            objectName: "nkshotPropertiesPopup"
+            anchorItem: annotationsToolBar
+            sourceItem: workbenchScene
+            preferredSide: root.verticalTools ? "right" : "top"
+            arrowEnabled: false
+            cornerRadius: 16
+            padding: 14
+            header: null
+            footer: null
+            width: Math.min(root.availableWidth - 24,
+                Math.max(propertiesHeading.implicitWidth, propertyContents.implicitWidth) + leftPadding + rightPadding)
+            height: Math.min(root.contentItem.height - 24,
+                propertiesHeading.implicitHeight + propertiesLayout.spacing + propertyContents.implicitHeight + topPadding + bottomPadding)
+            onClosed: propertyContents.flushPendingChanges()
+            contentItem: ColumnLayout {
+                id: propertiesLayout
+                spacing: 12
+                RowLayout {
+                    id: propertiesHeading
+                    Layout.fillWidth: true
+                    QQC.Label {
+                        Layout.fillWidth: true
+                        text: i18nc("@title", "Appearance")
+                        font.weight: Font.DemiBold
+                        color: Kos.AppTheme.paletteText
+                    }
+                    Kos.LiquidActionButton {
+                        objectName: "nkshotCloseProperties"
+                        materialForm: true
+                        iconOnly: true
+                        iconName: "xmark"
+                        iconSize: 14
+                        implicitHeight: 24
+                        cornerRadius: 6
+                        Accessible.name: i18nc("@action", "Close tool properties")
+                        onClicked: propertiesPopup.close()
+                    }
+                }
+                QQC.ScrollView {
+                    Layout.fillWidth: true
+                    Layout.fillHeight: true
+                    clip: true
+                    AnnotationOptionsToolBarContents {
+                        editorDocument: SpectacleCore.annotationDocument
+                        id: propertyContents
+                        verticalLayout: true
                     }
                 }
             }
@@ -627,47 +671,63 @@ EmptyPage {
         }
     }
     Kos.LiquidBackdrop {
+        id: headerBackdrop
+        sourceItem: headerBackgroundRect
+        registerAsDefault: false
+        active: Settings.useLiquidMaterial && !Kos.AppTheme.reduceTransparency
+            && GraphicsInfo.api !== GraphicsInfo.Software
+        blur: 0.25
+        maximumTextureSize: 1024
+    }
+    Kos.LiquidBackdrop {
         id: editorBackdrop
         objectName: "nkshotEditorBackdrop"
         sourceItem: workbenchScene
         registerAsDefault: false
         active: Settings.useLiquidMaterial && !Kos.AppTheme.reduceTransparency
-            && root.editingImage && GraphicsInfo.api !== GraphicsInfo.Software
+            && GraphicsInfo.api !== GraphicsInfo.Software
         blur: 0.35
         maximumTextureSize: 2048
     }
 
     Component {
         id: zoomControlsComponent
-        TtToolButton {
+        Kos.LiquidActionButton {
                     id: zoomButton
                     objectName: "nkshotZoomMenu"
+                    materialForm: false
+                    toolbarAction: true
+                    backdrop: headerBackdrop
                     implicitWidth: 56
-                    display: QQC.AbstractButton.TextOnly
+                    enabled: !header.captureBusy
                     text: Math.round(contentLoader.item.currentZoom * 100) + "%"
                     Accessible.name: i18nc("@action", "Image zoom")
                     Accessible.role: Accessible.ButtonMenu
                     onClicked: zoomPopup.open()
-                    QQC.Popup {
+                    Kos.LiquidContentPopover {
                         id: zoomPopup
-                        parent: root.contentItem
                         objectName: "nkshotZoomPopup"
+                        anchorItem: zoomButton
+                        sourceItem: workbenchScene
+                        preferredSide: "bottom"
+                        arrowEnabled: true
+                        cornerRadius: 16
+                        padding: 14
+                        header: null
+                        footer: null
                         width: Math.min(228, root.availableWidth - 24)
-                        x: root.boundedPosition(zoomLoader.mapToItem(root.contentItem, 0, 0).x + zoomLoader.width - width,
-                            width, root.contentItem.width)
-                        y: root.canvasInset
-                        padding: 16
-                        background: EditorSurface {}
                         contentItem: ColumnLayout {
                             spacing: 8
                             RowLayout {
                                 Layout.fillWidth: true
-                                TtToolButton {
+                                Kos.LiquidActionButton {
                                     objectName: "nkshotCompactZoomOut"
-                                    display: QQC.AbstractButton.IconOnly
-                                    text: i18nc("@action", "Zoom out")
-                                    symbol: "zoom-out"
+                                    materialForm: true
+                                    iconOnly: true
+                                    iconName: "minus"
+                                    implicitHeight: 28
                                     enabled: contentLoader.item.currentZoom > contentLoader.item.minZoom
+                                    Accessible.name: i18nc("@action", "Zoom out")
                                     onClicked: contentLoader.item.zoomOut()
                                 }
                                 QQC.Label {
@@ -676,25 +736,29 @@ EmptyPage {
                                     text: zoomButton.text
                                     color: Kos.AppTheme.paletteText
                                 }
-                                TtToolButton {
+                                Kos.LiquidActionButton {
                                     objectName: "nkshotCompactZoomIn"
-                                    display: QQC.AbstractButton.IconOnly
-                                    text: i18nc("@action", "Zoom in")
-                                    symbol: "zoom-in"
+                                    materialForm: true
+                                    iconOnly: true
+                                    iconName: "plus"
+                                    implicitHeight: 28
                                     enabled: contentLoader.item.currentZoom < contentLoader.item.maxZoom
+                                    Accessible.name: i18nc("@action", "Zoom in")
                                     onClicked: contentLoader.item.zoomIn()
                                 }
                             }
-                            ViewerButton {
+                            Kos.LiquidActionButton {
                                 objectName: "nkshotFitImage"
+                                materialForm: true
+                                implicitHeight: 28
                                 text: i18nc("@action", "Fit to view")
-                                display: QQC.AbstractButton.TextOnly
                                 Layout.fillWidth: true
                                 onClicked: { contentLoader.item.fitToView(); zoomPopup.close() }
                             }
-                            ViewerButton {
+                            Kos.LiquidActionButton {
+                                materialForm: true
+                                implicitHeight: 28
                                 text: i18nc("@action", "Actual size")
-                                display: QQC.AbstractButton.TextOnly
                                 Layout.fillWidth: true
                                 onClicked: { contentLoader.item.zoomToPercent(1); zoomPopup.close() }
                             }

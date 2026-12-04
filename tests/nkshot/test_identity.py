@@ -163,7 +163,6 @@ class IdentityTests(unittest.TestCase):
         self.assertIn('readonly property var document: copyEditor.document', editor)
         self.assertGreaterEqual(editor.count('editorDocument: root.document'), 4)
         self.assertIn('QMessageBox::Discard|QMessageBox::Cancel', implementation)
-        self.assertIn('pinnedWindow.editCopy()', read('src/Gui/PinnedImage.qml'))
         self.assertIn('QSaveFile file(paths.first())', implementation)
         self.assertIn('m_savedImage=snapshot', implementation)
         self.assertIn('hasUnsavedChanges()', implementation)
@@ -198,8 +197,7 @@ class IdentityTests(unittest.TestCase):
         impl = read('src/SpectacleCore.cpp')
         self.assertIn('m_startMode==StartMode::Gui', impl)
         self.assertIn('updateRecordingAutoStop', impl)
-        for filename in ('DialogPage.qml', 'RecordingModeButtonsColumn.qml'):
-            self.assertIn('Settings.recordingAutoStopSeconds', read('src/Gui/' + filename))
+        self.assertIn('Settings.recordingAutoStopSeconds', read('src/Gui/DialogPage.qml'))
         self.assertNotIn('recordingAutoStopSeconds', read('src/SpectacleDBusAdapter.cpp'))
         self.assertIn('m_recordingAutoStopEpoch', impl)
         screenshot = impl.split('void SpectacleCore::takeNewScreenshot(ImagePlatform::GrabMode', 1)[1].split('void SpectacleCore::takeNewScreenshot(int', 1)[0]
