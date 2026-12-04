@@ -55,6 +55,23 @@ Quick-note image cards are implemented in 066 as a session-only workflow, not a
 persistent notes application. Image-local color sampling is implemented in 068 and a desktop portal client in 074;
 real native desktop-picker behavior remains a separate acceptance gate.
 
+## TODO: Shared desktop OCR
+
+- [ ] Add an optional, offline `ocr.recognize` capability to NextKde's existing
+  `kos-ai-worker`. The current spatial-image pipeline estimates depth and
+  segments foregrounds; OCR needs its own models. Evaluate RapidOCR's PP-OCR
+  ONNX models against Tesseract on real Chinese/English screenshots, reusing the
+  worker's ONNX Runtime, OpenCV and model cache. Verify model licenses and pin
+  versions and checksums before offering on-demand installation.
+- [ ] Connect NkShot's Extract Text action to the desktop service first. Discover
+  it at runtime, pass the original image locally and handle requests asynchronously.
+  The lightweight standalone build should ship without an OCR engine or models;
+  make Tesseract optional during migration. Without a ready provider, only OCR
+  actions are unavailable; capture and editing still work. No cloud fallback.
+- [ ] Keep pinned-image word selection and text redaction on the existing
+  Tesseract backend where available until the shared service returns verified
+  word-level geometry. Plain text and line boxes are not enough for redaction.
+
 ## Release gates
 
 - Build, all CTest tests, generated-import lint where available and static checks.
