@@ -44,7 +44,6 @@ public Q_SLOTS:
     void copyImage() override;
     void copyLocation() override;
     void pinSelection();
-    void startScrollCapture();
 
 Q_SIGNALS:
     void screenToFollowChanged();

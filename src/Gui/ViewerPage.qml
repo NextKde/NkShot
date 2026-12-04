@@ -142,6 +142,7 @@ EmptyPage {
                 objectNames: ["nkshotNewScreenshot", "nkshotToggleEditing"]
                 enabledActions: [!header.captureBusy, !header.captureBusy && editActionHost.action.enabled]
                 checkedActions: [false, editActionHost.action.checked]
+                menuActions: [true, false]
                 onTriggered: index => {
                     if (index === 0) {
                         ScreenshotModeMenu.popup(leftPrimaryGroup)
@@ -223,14 +224,16 @@ EmptyPage {
                     } else if (index === 1) {
                         saveActionHost.action.trigger()
                     } else {
-                        moreMenu.popup(moreButton, moreButton.width - moreMenu.width, moreButton.height + 6)
+                        moreMenu.open()
                     }
                 }
                 GlassMenu {
                     id: moreMenu
                     objectName: "nkshotMoreMenu"
-                    width: Math.min(240, root.width - 32)
-                    y: moreButton.height + 6
+                    anchorItem: moreButton
+                    preferredSide: "bottom"
+                    alignRight: true
+                    width: Math.min(248, root.width - 32)
                     delegate: GlassMenuItem {
                         objectName: subMenu ? "nkshotTask_" + subMenu.objectName : ""
                         visible: !subMenu || !subMenu.imageOnly || !SpectacleCore.videoMode
@@ -258,51 +261,55 @@ EmptyPage {
                         enabled: contextWindow.canOpenMedia
                         onTriggered: contextWindow.editClipboardImage()
                     }
-                    TaskMenu {
-                        id: sharingMenu
-                        objectName: "nkshotSharingMenu"
-                        imageOnly: false
-                        title: SpectacleCore.videoMode ? i18nc("@action:menu", "Recording file") : i18nc("@action:menu", "Share a copy")
+                    GlassMenuItem {
+                        action: SaveAsAction {}
+                        icon.color: palette.buttonText
+                    }
+                    GlassMenuItem {
+                        visible: SpectacleCore.videoMode
+                        height: visible ? implicitHeight : 0
+                        action: CopyLocationAction {}
+                        icon.color: palette.buttonText
+                    }
+                    GlassMenuItem {
+                        visible: !SpectacleCore.videoMode
+                        height: visible ? implicitHeight : 0
+                        text: i18nc("@action", "Export")
                         icon.name: "document-share"
-                        GlassMenuItem {
-                            action: SaveAsAction {}
-                            icon.color: palette.buttonText
-                        }
-                        GlassMenuItem {
-                            visible: SpectacleCore.videoMode
-                            height: visible ? implicitHeight : 0
-                            action: CopyLocationAction {}
-                            icon.color: palette.buttonText
-                        }
-                        GlassMenuItem {
-                            visible: !SpectacleCore.videoMode
-                            height: visible ? implicitHeight : 0
-                            text: i18nc("@action", "Export")
-                            icon.name: "document-share"
-                            icon.color: palette.buttonText
-                            onTriggered: Qt.callLater(function() { ExportMenu.popup(moreButton) })
-                        }
-                        MenuSeparator { visible: !SpectacleCore.videoMode; height: visible ? implicitHeight : 0 }
-                        GlassMenuItem {
-                            objectName: "nkshotBeautifyImageAction"
-                            visible: !SpectacleCore.videoMode
-                            height: visible ? implicitHeight : 0
-                            text: contextWindow.resizingImage ? i18nc("@info", "Preparing copy…") : i18nc("@action", "Frame, background and watermark…")
-                            icon.name: "color-management"
-                            icon.color: palette.buttonText
-                            enabled: !contextWindow.resizingImage
-                            onTriggered: { if (contextWindow.beginPresentationPreview()) beautifyPopup.open() }
-                        }
-                        GlassMenuItem {
-                            objectName: "nkshotResizeImageAction"
-                            visible: !SpectacleCore.videoMode
-                            height: visible ? implicitHeight : 0
-                            text: contextWindow.resizingImage ? i18nc("@info", "Preparing copy…") : i18nc("@action", "Size and orientation…")
-                            icon.name: "transform-scale"
-                            icon.color: palette.buttonText
-                            enabled: !contextWindow.resizingImage
-                            onTriggered: { resizePopup.sourceSize = contextWindow.imageSnapshotSize(); resizePopup.open() }
-                        }
+                        icon.color: palette.buttonText
+                        hasSubMenu: true
+                        onTriggered: Qt.callLater(function() { ExportMenu.popup(moreButton) })
+                    }
+                    MenuSeparator { visible: !SpectacleCore.videoMode; height: visible ? implicitHeight : 0 }
+                    GlassMenuItem {
+                        objectName: "nkshotBeautifyImageAction"
+                        visible: !SpectacleCore.videoMode
+                        height: visible ? implicitHeight : 0
+                        text: contextWindow.resizingImage ? i18nc("@info", "Preparing copy…") : i18nc("@action", "Frame, background and watermark…")
+                        icon.name: "color-management"
+                        icon.color: palette.buttonText
+                        enabled: !contextWindow.resizingImage
+                        onTriggered: { if (contextWindow.beginPresentationPreview()) beautifyPopup.open() }
+                    }
+                    GlassMenuItem {
+                        objectName: "nkshotResizeImageAction"
+                        visible: !SpectacleCore.videoMode
+                        height: visible ? implicitHeight : 0
+                        text: contextWindow.resizingImage ? i18nc("@info", "Preparing copy…") : i18nc("@action", "Size and orientation…")
+                        icon.name: "transform-scale"
+                        icon.color: palette.buttonText
+                        enabled: !contextWindow.resizingImage
+                        onTriggered: { resizePopup.sourceSize = contextWindow.imageSnapshotSize(); resizePopup.open() }
+                    }
+                    GlassMenuItem {
+                        objectName: "nkshotCombineImagesAction"
+                        visible: !SpectacleCore.videoMode
+                        height: visible ? implicitHeight : 0
+                        text: contextWindow.combiningImages ? i18nc("@info", "Combining…") : i18nc("@action", "Combine images…")
+                        icon.name: "view-preview"
+                        icon.color: palette.buttonText
+                        enabled: !contextWindow.combiningImages
+                        onTriggered: combinePopup.open()
                     }
                     TaskMenu {
                         id: ocrLanguageMenu
@@ -347,21 +354,7 @@ EmptyPage {
                             color: Kos.AppTheme.mutedText
                         }
                     }
-                    GlassMenuItem {
-                        objectName: "nkshotCombineImagesAction"
-                        visible: !SpectacleCore.videoMode
-                        height: visible ? implicitHeight : 0
-                        text: contextWindow.combiningImages ? i18nc("@info", "Combining…") : i18nc("@action", "Combine images…")
-                        icon.name: "view-preview"
-                        icon.color: palette.buttonText
-                        enabled: !contextWindow.combiningImages
-                        onTriggered: combinePopup.open()
-                    }
-                    TaskMenu {
-                        objectName: "nkshotPinsNotesMenu"
-                        imageOnly: false
-                        title: i18nc("@action:menu", "Pins and notes")
-                        icon.name: "window-pin"
+                    MenuSeparator {}
                     GlassMenuItem {
                         objectName: "nkshotPinImageAction"
                         visible: !SpectacleCore.videoMode
@@ -371,15 +364,13 @@ EmptyPage {
                         icon.color: palette.buttonText
                         onTriggered: contextWindow.pinImage()
                     }
-                        GlassMenuItem {
-                            objectName: "nkshotQuickNoteAction"
-                            text: i18nc("@action", "Quick note…")
-                            icon.name: "document-edit"
-                            icon.color: palette.buttonText
-                            onTriggered: contextWindow.openQuickNote()
-                        }
+                    GlassMenuItem {
+                        objectName: "nkshotQuickNoteAction"
+                        text: i18nc("@action", "Quick note…")
+                        icon.name: "document-edit"
+                        icon.color: palette.buttonText
+                        onTriggered: contextWindow.openQuickNote()
                     }
-                    MenuSeparator {}
                     GlassMenuItem {
                         objectName: "nkshotColorPickerAction"
                         text: i18nc("@action", "Pick a color…")
@@ -393,19 +384,23 @@ EmptyPage {
                         height: visible ? implicitHeight : 0
                         text: i18nc("@action", "Manual scrolling capture (preview)…")
                         icon.name: "view-fullscreen"
+                        icon.color: palette.buttonText
                         onTriggered: contextWindow.openScrollPreview()
                     }
+                    MenuSeparator {}
                     GlassMenuItem {
                         enabled: SpectacleCore.videoPlatform.supportedRecordingModes !== VideoPlatform.NoRecordingModes
                         text: i18nc("@action", "New Recording")
                         icon.name: "media-record"
                         icon.color: palette.buttonText
+                        hasSubMenu: true
                         onTriggered: Qt.callLater(function() { RecordingModeMenu.popup(moreButton) })
                     }
                     GlassMenuItem {
                         text: i18nc("@action", "Options")
                         icon.name: "configure"
                         icon.color: palette.buttonText
+                        hasSubMenu: true
                         onTriggered: Qt.callLater(function() { OptionsMenu.popup(moreButton) })
                     }
                 }
@@ -523,7 +518,7 @@ EmptyPage {
             if (index < tools.length) {
                 selectTool(tools[index])
             } else if (index === 8) {
-                extraToolsMenu.popup()
+                extraToolsMenu.open()
             } else if (index === 9) {
                 propertiesPopup.open()
             }
@@ -532,9 +527,10 @@ EmptyPage {
         GlassMenu {
             id: extraToolsMenu
             objectName: "nkshotExtraToolsMenu"
+            anchorItem: annotationsToolBar
+            preferredSide: root.verticalTools ? "bottom" : "top"
+            alignRight: true
             width: 220
-            x: annotationsToolBar.vertical ? annotationsToolBar.width + 8 : 8 * annotationsToolBar.buttonSize
-            y: annotationsToolBar.vertical ? 8 * annotationsToolBar.buttonSize : -height - 8
             GlassMenuItem {
                 objectName: "nkshotExtraPan"
                 text: i18nc("@action", "Pan image")
@@ -698,7 +694,8 @@ EmptyPage {
                     materialForm: false
                     toolbarAction: true
                     backdrop: headerBackdrop
-                    implicitWidth: 56
+                    hasMenu: true
+                    implicitWidth: Math.max(66, contentItem.implicitWidth + leftPadding + rightPadding)
                     enabled: !header.captureBusy
                     text: Math.round(contentLoader.item.currentZoom * 100) + "%"
                     Accessible.name: i18nc("@action", "Image zoom")

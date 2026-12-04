@@ -10,6 +10,7 @@ TtToolButton {
     // FIXME: make export menu actually work with videos
     visible: !SpectacleCore.videoMode
     symbol: "document-share"
+    hasMenu: true
     text: i18nc("@action", "Export")
     down: pressed || ExportMenu.visible
     Accessible.role: Accessible.ButtonMenu

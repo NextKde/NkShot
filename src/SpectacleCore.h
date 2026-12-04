@@ -149,10 +149,10 @@ public Q_SLOTS:
                            bool includeShadow = Settings::includeShadow());
     void cancelScreenshot();
     void pinCaptureSelection(QScreen *preferredScreen = nullptr);
-    void startScrollCaptureFromOverlay();
     Q_INVOKABLE QColor sampleCaptureColor(const QPointF &logicalPos) const;
     Q_INVOKABLE void pickColorAt(const QPointF &logicalPos);
     void showErrorMessage(const QString &message);
+    QQmlEngine *getQmlEngine();
 
 Q_SIGNALS:
     void screenCaptureUrlChanged();
@@ -180,7 +180,7 @@ private:
 
     void takeNewScreenshot(ImagePlatform::GrabMode grabMode, int timeout, bool includePointer, bool includeDecorations, bool includeShadow);
     void setExportImage(const QImage &image);
-    void showCaptureThumbnail(const QImage &image);
+    void showCaptureThumbnail(const QImage &image, const QString &statusText = {});
     void layoutCaptureThumbnails();
     void setCaptureThumbnailsVisible(bool visible);
     void prepareShutterSound();
@@ -190,7 +190,6 @@ private:
     ImagePlatform::GrabMode toGrabMode(CaptureModeModel::CaptureMode captureMode, bool transientOnly) const;
     CaptureModeModel::CaptureMode toCaptureMode(ImagePlatform::GrabMode grabMode) const;
     bool isGuiNull() const;
-    QQmlEngine *getQmlEngine();
     void snapshotRecordingPreparation();
     bool restoreRecordingPreparation();
     void updateRecordingPreparationUi();

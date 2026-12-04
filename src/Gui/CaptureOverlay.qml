@@ -341,8 +341,7 @@ MouseArea {
             menuVisible |= HelpMenu.visible
             menuVisible |= screenshotModeButton.menu.visible
             menuVisible |= RecordingModeMenu.visible || recordingModeButton.menu.visible
-            menuVisible |= atbLoader.item?.extraMenuVisible ?? false
-            menuVisible |= atbLoader.item?.optionsPopoverVisible ?? false
+            menuVisible |= ftbLoader.item?.moreMenuVisible ?? false
             let pressed = SelectionEditor.dragLocation || annotationsLoader.item?.anyPressed
             return !SpectacleCore.videoPlatform.isRecording && !pressed
                 && (emptyHovered || !SelectionEditor.selection.empty || menuVisible)
@@ -577,10 +576,6 @@ MouseArea {
                         ftbLoader.z = 0
                         ftbLoader.item.rememberPosition = false
                     }
-                    if (atbLoader.item?.rememberPosition) {
-                        atbLoader.z = 0
-                        atbLoader.item.rememberPosition = false
-                    }
                 }
             }
         }
@@ -630,12 +625,6 @@ MouseArea {
             focusPolicy: Qt.NoFocus
             contentItem: ButtonGrid {
                 spacing: parent.spacing
-                Loader {
-                    id: mtbImageVideoContentLoader
-                    visible: SelectionEditor.selection.empty
-                    active: visible
-                    sourceComponent: SpectacleCore.videoMode ? videoToolBarComponent : imageMainToolBarComponent
-                }
                 ScreenshotModeMenuButton {
                     id: screenshotModeButton
                     focusPolicy: Qt.NoFocus
@@ -650,6 +639,19 @@ MouseArea {
                     id: optionsMenuButton
                     focusPolicy: Qt.NoFocus
                     display: QQC.AbstractButton.IconOnly
+                }
+                Rectangle {
+                    visible: mtbImageVideoContentLoader.visible
+                    implicitWidth: 1
+                    implicitHeight: 18
+                    radius: 0.5
+                    color: Qt.rgba(1, 1, 1, 0.22)
+                }
+                Loader {
+                    id: mtbImageVideoContentLoader
+                    visible: SelectionEditor.selection.empty
+                    active: visible
+                    sourceComponent: SpectacleCore.videoMode ? videoToolBarComponent : imageMainToolBarComponent
                 }
             }
 
@@ -672,8 +674,7 @@ MouseArea {
                 yAxis.maximum: root.viewportRect.y + root.height - mainToolBar.height
                 onActiveChanged: if (active) {
                     mainToolBar.z = 2
-                    atbLoader.z = atbLoader.z > ftbLoader.z ? 1 : 0
-                    ftbLoader.z = atbLoader.z < ftbLoader.z ? 1 : 0
+                    ftbLoader.z = 0
                     if (!mainToolBar.rememberPosition) {
                         mainToolBar.rememberPosition = true
                     }
@@ -684,49 +685,25 @@ MouseArea {
         Component {
             id: imageMainToolBarComponent
             ButtonGrid {
-                spacing: 0
-                ToolButton {
-                    display: QQC.AbstractButton.IconOnly
-                    visible: action.enabled
-                    action: AcceptAction {}
-                }
+                spacing: 4
                 ToolButton {
                     display: QQC.AbstractButton.IconOnly
                     visible: action.enabled
                     action: CancelAction {}
                 }
                 ToolButton {
-                    display: TtToolButton.IconOnly
-                    visible: action.enabled
-                    action: SaveAction {}
-                }
-                ToolButton {
-                    display: TtToolButton.IconOnly
-                    visible: action.enabled
-                    action: SaveAsAction {}
-                }
-                ToolButton {
-                    display: TtToolButton.IconOnly
-                    visible: action.enabled
-                    action: CopyImageAction {}
-                }
-                 
-                ToolButton {
-                    display: TtToolButton.IconOnly
-                    visible: !SpectacleCore.videoMode && SpectacleCore.ocrAvailable
-                    action: OcrAction {}
-                }
-                 
-                Item { implicitWidth: Kirigami.Units.mediumSpacing; implicitHeight: 1 }
-                ExportMenuButton {
-                    focusPolicy: Qt.NoFocus
                     display: QQC.AbstractButton.IconOnly
+                    primaryAction: true
+                    visible: action.enabled
+                    action: AcceptAction {}
+                    text: i18nc("@action finish screenshot selection", "Done")
                 }
             }
         }
         Component {
             id: imageFinalizerToolBarComponent
             ButtonGrid {
+                readonly property bool moreMenuVisible: captureMoreMenu.visible
                 spacing: 4
                 ToolButton {
                     objectName: "nkshotCapturePin"
@@ -751,10 +728,12 @@ MouseArea {
                     display: QQC.AbstractButton.IconOnly
                     text: i18nc("@action", "More")
                     symbol: "view-more-symbolic"
-                    onClicked: captureMoreMenu.popup()
+                    onClicked: captureMoreMenu.open()
                     CaptureMenu {
                         id: captureMoreMenu
                         objectName: "nkshotCaptureMoreMenu"
+                        anchorItem: captureMoreButton
+                        preferredSide: "bottom"
                         CaptureMenuItem { action: SaveAsAction {} }
                         CaptureMenuItem {
                             visible: SpectacleCore.ocrAvailable
@@ -764,23 +743,27 @@ MouseArea {
                         CaptureMenuItem {
                             text: i18nc("@action", "Export")
                             icon.name: "document-share"
+                            hasSubMenu: true
                             onTriggered: Qt.callLater(function() { ExportMenu.popup(captureMoreButton) })
                         }
                         QQC.MenuSeparator { contentItem: Rectangle { implicitHeight: 1; color: Qt.rgba(1, 1, 1, 0.16) } }
                         CaptureMenuItem {
                             text: i18nc("@action", "New Screenshot")
                             icon.name: "camera-photo"
+                            hasSubMenu: true
                             onTriggered: Qt.callLater(function() { screenshotModeButton.menu.popup(captureMoreButton) })
                         }
                         CaptureMenuItem {
                             text: i18nc("@action", "New Recording")
                             icon.name: "camera-video"
+                            hasSubMenu: true
                             enabled: SpectacleCore.videoPlatform.supportedRecordingModes !== VideoPlatform.NoRecordingModes
                             onTriggered: Qt.callLater(function() { recordingModeButton.menu.popup(captureMoreButton) })
                         }
                         CaptureMenuItem {
                             text: i18nc("@action", "Options")
                             icon.name: "configure"
+                            hasSubMenu: true
                             onTriggered: Qt.callLater(function() { optionsMenuButton.menu.popup(captureMoreButton) })
                         }
                     }
@@ -825,204 +808,6 @@ MouseArea {
             }
         }
 
-        Loader {
-            id: atbLoader
-            readonly property rect rect: Qt.rect(x, y, width, height)
-            visible: annotationsLoader.visible
-            active: visible
-            z: 2
-            sourceComponent: FloatingToolBar {
-                id: annotationsToolBar
-                radius: Math.min(width, height) / 2
-                visionSourceItem: !SpectacleCore.videoMode ? annotationsLoader.item : null
-                readonly property bool extraMenuVisible: annotationsContents.extraMenuVisible
-                property bool rememberPosition: false
-
-                readonly property rect bounds: screensRectItem.getDominantScreenRect()
-
-                readonly property bool placeOnRight: {
-                    const spaceRight = bounds.right - SelectionEditor.handlesRect.right
-                    const spaceLeft = SelectionEditor.handlesRect.left - bounds.left
-                    return spaceRight >= width + 18 || spaceRight >= spaceLeft
-                }
-                property alias dragging: dragHandler.active
-                readonly property bool optionsPopoverVisible: otbLoader.item?.contentItem?.hasOpenPopover ?? false
-                visible: opacity > 0
-                opacity: screensRectItem.allowToolbars && Geometry.rectIntersects(atbLoader.rect, root.viewportRect)
-                Behavior on opacity {
-                    NumberAnimation {
-                        duration: Settings.reduceUiMotion ? 0 : 150
-                        easing.type: Easing.OutCubic
-                    }
-                }
-                scale: opacity > 0 ? 1.0 : 0.97
-                Behavior on scale {
-                    NumberAnimation {
-                        duration: Settings.reduceUiMotion ? 0 : 150
-                        easing.type: Easing.OutCubic
-                    }
-                }
-                // Can't use layer.enabled to improve opacity animation because
-                // that makes the options toolbar invisible
-                focusPolicy: Qt.NoFocus
-                contentItem: AnnotationsToolBarContents {
-                    editorDocument: SpectacleCore.annotationDocument
-                    id: annotationsContents
-                    paletteMode: true
-                    essentialsOnly: true
-                    showUndoRedo: (root.document?.undoStackDepth ?? 0) > 0 || (root.document?.redoStackDepth ?? 0) > 0
-                    flow: SelectionEditor.selection.empty ? Grid.LeftToRight : Grid.TopToBottom
-                    spacing: 4
-                    displayMode: QQC.AbstractButton.IconOnly
-                    buttonFocusPolicy: Qt.NoFocus
-                    isFullscreenCapture: true
-                }
-
-                Binding {
-                    property: "x"
-                    target: atbLoader
-                    value: {
-                        if (SelectionEditor.selection.empty) {
-                            const v = (root.width - annotationsToolBar.width) / 2 + root.viewportRect.x
-                            return screensRectItem.constrainToRect(
-                                dprRound(v),
-                                annotationsToolBar.width,
-                                annotationsToolBar.bounds,
-                                annotationsToolBar.leftPadding
-                            )
-                        }
-                        const v = annotationsToolBar.placeOnRight
-                            ? SelectionEditor.handlesRect.right + 10
-                            : SelectionEditor.handlesRect.left - annotationsToolBar.width - 10
-                        return screensRectItem.constrainToRect(
-                            dprRound(v),
-                            annotationsToolBar.width,
-                            annotationsToolBar.bounds,
-                            8
-                        )
-                    }
-                    when: screensRectItem.allowToolbars && !annotationsToolBar.rememberPosition
-                    restoreMode: Binding.RestoreNone
-                }
-                Binding {
-                    property: "y"
-                    target: atbLoader
-                    value: {
-                        if (SelectionEditor.selection.empty) {
-                            return dprRound(root.viewportRect.y + annotationsToolBar.topPadding)
-                        }
-                        const v = SelectionEditor.selection.verticalCenter - annotationsToolBar.height / 2
-                        const minY = annotationsToolBar.bounds.top + 8
-                        const maxY = Math.max(minY, annotationsToolBar.bounds.bottom - annotationsToolBar.height - 8)
-                        return Math.max(minY, Math.min(dprRound(v), maxY))
-                    }
-                    when: screensRectItem.allowToolbars && !annotationsToolBar.rememberPosition
-                    restoreMode: Binding.RestoreNone
-                }
-
-                HoverHandler {
-                    enabled: dragHandler.enabled
-                    target: annotationsToolBar
-                    margin: annotationsToolBar.padding
-                    cursorShape: enabled ?
-                        (dragHandler.active ? Qt.ClosedHandCursor : Qt.OpenHandCursor)
-                        : undefined
-                }
-                DragHandler { // parented to contentItem
-                    id: dragHandler
-                    target: atbLoader
-                    acceptedButtons: Qt.LeftButton
-                    margin: annotationsToolBar.padding
-                    xAxis.minimum: root.viewportRect.x
-                    xAxis.maximum: root.viewportRect.x + root.width - annotationsToolBar.width
-                    yAxis.minimum: root.viewportRect.y
-                    yAxis.maximum: root.viewportRect.y + root.height - annotationsToolBar.height
-                    onActiveChanged: if (active) {
-                        mainToolBar.z = mainToolBar.z > ftbLoader.z ? 1 : 0
-                        atbLoader.z = 2
-                        ftbLoader.z = mainToolBar.z < ftbLoader.z ? 1 : 0
-                        if (!annotationsToolBar.rememberPosition) {
-                            annotationsToolBar.rememberPosition = true
-                        }
-                    }
-                }
-
-                // HACK: Ugly fix for BUG: 515304 as Qt attempts to optimise —
-                // if there are no children outside the bounds of the item, then
-                // it won't handle any input outside its bounds, but this is
-                // determined once only and does not update if say, a loader
-                // child loaded, such as our otbLoader.
-                // Might be be dropped if QTBUG-145591 is accepted & resolved.
-                MouseArea {
-                    parent: annotationsToolBar
-                    // Be outside the parents bounds
-                    x: -10
-                    y: -10
-                    width: 1
-                    height: 1
-                    // Meet the condition for handling pointer events
-                    acceptedButtons: Qt.ExtraButton24
-                }
-
-                AnimatedLoader {
-                    id: otbLoader
-                    parent: annotationsToolBar
-                    animationDuration: Settings.reduceUiMotion ? 0 : 150
-                    readonly property bool optionsOnRight: {
-                        const rightOk = atbLoader.x + annotationsToolBar.width + 8 + width <= annotationsToolBar.bounds.right - 8
-                        const leftOk = atbLoader.x - 8 - width >= annotationsToolBar.bounds.left + 8
-                        if (annotationsToolBar.placeOnRight) {
-                            return rightOk || !leftOk
-                        }
-                        return !leftOk && rightOk
-                    }
-                    x: {
-                        if (SelectionEditor.selection.empty) {
-                            let targetX = annotationsContents.x
-                            const checkedButton = annotationsContents.checkedButton
-                            if (checkedButton) {
-                                targetX += checkedButton.x + (checkedButton.width - width) / 2
-                            }
-                            return Math.max(0, Math.min(contextWindow.dprRound(targetX), parent.width - width))
-                        }
-                        return optionsOnRight ? annotationsToolBar.width + 8 : -width - 8
-                    }
-                    y: {
-                        if (SelectionEditor.selection.empty) {
-                            return annotationsToolBar.height + 8
-                        }
-                        let targetY = annotationsContents.y
-                        const checkedButton = annotationsContents.checkedButton
-                        if (checkedButton) {
-                            targetY += checkedButton.y + (checkedButton.height - height) / 2
-                        }
-                        const minY = annotationsToolBar.bounds.top + 8 - atbLoader.y
-                        const maxY = Math.max(minY, annotationsToolBar.bounds.bottom - 8 - height - atbLoader.y)
-                        return Math.max(minY, Math.min(contextWindow.dprRound(targetY), maxY))
-                    }
-                    state: if (root.document?.tool.options !== AnnotationTool.NoOptions
-                                || (root.document?.tool.type === AnnotationTool.SelectTool
-                                    && root.document?.selectedItem.options !== AnnotationTool.NoOptions)
-                    ) {
-                        return "active"
-                    } else {
-                        return "inactive"
-                    }
-                    sourceComponent: FloatingToolBar {
-                        radius: Math.min(width, height) / 2
-                        visionSourceItem: !SpectacleCore.videoMode ? annotationsLoader.item : null
-                        focusPolicy: Qt.NoFocus
-                        contentItem: AnnotationOptionsToolBarContents {
-                            editorDocument: SpectacleCore.annotationDocument
-                            spacing: parent.spacing
-                            displayMode: QQC.AbstractButton.IconOnly
-                            buttonFocusPolicy: Qt.NoFocus
-                        }
-                    }
-                }
-            }
-        }
-
         // Finalizer ToolBar
         Loader {
             id: ftbLoader
@@ -1035,6 +820,7 @@ MouseArea {
                 visionSourceItem: !SpectacleCore.videoMode ? annotationsLoader.item : null
                 property bool rememberPosition: false
                 property alias dragging: dragHandler.active
+                readonly property bool moreMenuVisible: contentItem.item?.moreMenuVisible ?? false
 
                 readonly property rect bounds: SelectionEditor.selection.empty 
                     ? screensRectItem.getDominantScreenRect()
@@ -1128,8 +914,7 @@ MouseArea {
                     yAxis.minimum: root.viewportRect.y
                     yAxis.maximum: root.viewportRect.y + root.height - toolBar.height
                     onActiveChanged: if (active) {
-                        mainToolBar.z = mainToolBar.z > atbLoader.z ? 1 : 0
-                        atbLoader.z = mainToolBar.z < atbLoader.z ? 1 : 0
+                        mainToolBar.z = 0
                         ftbLoader.z = 2
                         if (!toolBar.rememberPosition) {
                             toolBar.rememberPosition = true

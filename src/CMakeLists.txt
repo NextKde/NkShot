@@ -98,6 +98,8 @@ target_sources(spectacle PRIVATE
     Gui/PinnedImageWindow.h
     Gui/CaptureThumbnailWindow.cpp
     Gui/CaptureThumbnailWindow.h
+    Gui/WindowPickerController.cpp
+    Gui/WindowPickerController.h
     Gui/PortableAnnotationViewport.cpp
     Gui/PortableAnnotationViewport.h
     Gui/CaptureWindow.cpp
@@ -133,6 +135,8 @@ target_sources(spectacle PRIVATE
     PlasmaVersion.cpp
     Platforms/ImagePlatform.cpp
     Platforms/ImagePlatformKWin.cpp
+    Platforms/WaylandWindowList.cpp
+    Platforms/WaylandWindowList.h
     Platforms/PlatformLoader.cpp
     Platforms/PlatformNull.cpp
     Platforms/screencasting.cpp
@@ -174,6 +178,7 @@ qt6_generate_wayland_protocol_client_sources(spectacle
     PRIVATE_CODE
     FILES
         ${PLASMA_WAYLAND_PROTOCOLS_DIR}/zkde-screencast-unstable-v1.xml
+        ${PLASMA_WAYLAND_PROTOCOLS_DIR}/plasma-window-management.xml
 )
 
 if(PURPOSE_FOUND)
@@ -308,6 +313,7 @@ qt_target_qml_sources(spectacle
     Gui/ImageCopyEditor.qml
     Gui/PinnedImage.qml
     Gui/CaptureThumbnail.qml
+    Gui/WindowPickerOverlay.qml
     Gui/ContinuousCornerSurface.qml
     Gui/MediaDropTarget.qml
     Gui/ViewerPage.qml

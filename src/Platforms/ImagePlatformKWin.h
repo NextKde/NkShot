@@ -8,9 +8,10 @@
 
 #include "ImagePlatform.h"
 
+#include <QDBusUnixFileDescriptor>
 #include <QFuture>
 #include <QImage>
-#include <QDBusUnixFileDescriptor>
+#include <QPointer>
 class QScreen;
 
 #include <memory>
@@ -18,6 +19,8 @@ class QScreen;
 class ScreenShotSource2;
 class ScreenShotSourceMeta2;
 class ScreenShotSourceWorkspace2;
+class WaylandWindowList;
+class WindowPickerController;
 
 // Needed for ResultVariant to compile with Qt meta object stuff.
 inline bool operator<(const QImage &lhs, const QImage &rhs) {
@@ -46,7 +49,7 @@ class ImagePlatformKWin final : public ImagePlatform
 
 public:
     explicit ImagePlatformKWin(QObject *parent = nullptr);
-    ~ImagePlatformKWin() override = default;
+    ~ImagePlatformKWin() override;
 
     enum class ScreenShotFlag : uint {
         IncludeCursor = 0x1,
@@ -74,6 +77,7 @@ private Q_SLOTS:
 
 private:
     void takeScreenShotInteractive(InteractiveKind kind, ScreenShotFlags flags);
+    void takeScreenShotWindow(const QString &uuid, ScreenShotFlags flags);
     void takeScreenShotArea(const QRect &area, ScreenShotFlags flags);
     void takeScreenShotActiveWindow(ScreenShotFlags flags);
     void takeScreenShotActiveScreen(ScreenShotFlags flags);
@@ -87,6 +91,8 @@ private:
 
     int m_apiVersion = 1;
     GrabModes m_grabModes;
+    std::unique_ptr<WaylandWindowList> m_windowList;
+    QPointer<WindowPickerController> m_windowPicker;
 };
 
 /**
@@ -131,6 +137,14 @@ class ScreenShotSourceInteractive2 final : public ScreenShotSource2
 
 public:
     ScreenShotSourceInteractive2(ImagePlatformKWin::InteractiveKind kind, ImagePlatformKWin::ScreenShotFlags flags);
+};
+
+class ScreenShotSourceWindow2 final : public ScreenShotSource2
+{
+    Q_OBJECT
+
+public:
+    ScreenShotSourceWindow2(const QString &handle, ImagePlatformKWin::ScreenShotFlags flags);
 };
 
 /**

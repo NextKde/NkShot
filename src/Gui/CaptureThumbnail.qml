@@ -2,13 +2,17 @@
 // SPDX-License-Identifier: GPL-3.0-only
 
 import QtQuick
+import QtQuick.Controls as QQC
 import QtQuick.Effects
+import QtQuick.Layouts
+import QtQuick.Window
 import Kos.Ui as Kos
 import org.kde.spectacle.private
 
 Item {
     id: root
 
+    readonly property real dpr: Math.max(1, Window.window ? Window.window.devicePixelRatio : 1)
     property real entranceProgress: 0
 
     Component.onCompleted: {
@@ -58,7 +62,9 @@ Item {
 
     ContinuousCornerSurface {
         anchors.fill: card
-        color: Kos.AppTheme.contentSecondaryBackground
+        anchors.margins: 1
+        radius: 13
+        color: Kos.AppTheme.dark ? "#1B1E24" : "#FFFFFF"
         visible: GraphicsInfo.api !== GraphicsInfo.Software
         layer.enabled: visible
         layer.effect: MultiEffect {
@@ -82,8 +88,13 @@ Item {
             ContinuousCornerSurface {
                 id: thumbMask
                 anchors.fill: parent
+                radius: 14
+                color: "white"
                 visible: false
                 layer.enabled: thumbImg.layer.enabled
+                layer.smooth: true
+                layer.samples: 4
+                layer.textureSize: Qt.size(Math.max(1, Math.round(width * root.dpr)), Math.max(1, Math.round(height * root.dpr)))
             }
 
             Image {
@@ -103,8 +114,9 @@ Item {
         ContinuousCornerSurface {
             anchors.fill: parent
             z: 1
+            radius: 14
             borderWidth: 1
-            color: Qt.rgba(1, 1, 1, Kos.AppTheme.dark ? 0.22 : 0.45)
+            color: Kos.AppTheme.dark ? "#3C424F" : "#CBD2DC"
         }
 
         MouseArea {
@@ -213,6 +225,42 @@ Item {
             }
             Accessible.name: i18nc("@action", "Copy screenshot")
             onClicked: thumbnailWindow.copyImage()
+        }
+
+        Item {
+            id: statusPill
+            visible: thumbnailWindow.statusText.length > 0
+            z: 2
+            anchors.left: parent.left
+            anchors.bottom: parent.bottom
+            anchors.margins: 8
+            implicitWidth: statusRow.implicitWidth + 16
+            implicitHeight: Math.max(24, statusRow.implicitHeight + 8)
+
+            Kos.VisionGlass {
+                anchors.fill: parent
+                sourceItem: null
+                radius: height / 2
+                reduceTransparency: !Settings.useLiquidMaterial
+            }
+
+            RowLayout {
+                id: statusRow
+                anchors.centerIn: parent
+                spacing: 5
+                Kos.VectorIcon {
+                    name: "checkmark"
+                    size: 11
+                    color: "#F5F7FA"
+                }
+                QQC.Label {
+                    text: thumbnailWindow.statusText
+                    textFormat: Text.PlainText
+                    font.pixelSize: 11
+                    font.weight: Font.Medium
+                    color: "#F5F7FA"
+                }
+            }
         }
     }
 }

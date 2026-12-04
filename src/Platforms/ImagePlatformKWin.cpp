@@ -6,10 +6,13 @@
 
 #include "ImagePlatformKWin.h"
 #include "Config.h"
+#include "DebugUtils.h"
 #include "ExportManager.h"
 #include "Geometry.h"
-#include "DebugUtils.h"
+#include "Gui/WindowPickerController.h"
 #include "ImageMetaData.h"
+#include "SpectacleCore.h"
+#include "WaylandWindowList.h"
 
 #include <KWindowSystem>
 
@@ -19,6 +22,7 @@
 #include <QDBusPendingCallWatcher>
 #include <QDBusReply>
 #include <QDBusUnixFileDescriptor>
+#include <QEventLoopLocker>
 #include <QFile>
 #include <QFileDevice>
 #include <QFuture>
@@ -335,6 +339,11 @@ ScreenShotSourceInteractive2::ScreenShotSourceInteractive2(ImagePlatformKWin::In
 {
 }
 
+ScreenShotSourceWindow2::ScreenShotSourceWindow2(const QString &handle, ImagePlatformKWin::ScreenShotFlags flags)
+    : ScreenShotSource2(u"CaptureWindow"_s, handle, screenShotFlagsToVardict(flags))
+{
+}
+
 ScreenShotSourceScreen2::ScreenShotSourceScreen2(const QScreen *screen, ImagePlatformKWin::ScreenShotFlags flags)
 // NOTE: As of Qt 6.4, QScreen::name() is not guaranteed to match the result of any native APIs.
 // It should not be used to uniquely identify a screen, but it happens to work on X11 and Wayland.
@@ -387,9 +396,20 @@ ImagePlatformKWin::ImagePlatformKWin(QObject *parent)
         m_apiVersion = reply.arguments().constFirst().value<QDBusVariant>().variant().toUInt();
     }
 
+    if (KWindowSystem::isPlatformWayland()) {
+        m_windowList = std::make_unique<WaylandWindowList>(this);
+    }
+
     updateSupportedGrabModes();
     connect(qGuiApp, &QGuiApplication::screenAdded, this, &ImagePlatformKWin::updateSupportedGrabModes);
     connect(qGuiApp, &QGuiApplication::screenRemoved, this, &ImagePlatformKWin::updateSupportedGrabModes);
+}
+
+ImagePlatformKWin::~ImagePlatformKWin()
+{
+    if (m_windowPicker) {
+        m_windowPicker->deleteLater();
+    }
 }
 
 ImagePlatform::GrabModes ImagePlatformKWin::supportedGrabModes() const
@@ -449,6 +469,33 @@ void ImagePlatformKWin::doGrab(ShutterMode, GrabMode grabMode, bool includePoint
         break;
     case GrabMode::TransientWithParent:
     case GrabMode::WindowUnderCursor:
+        if (m_windowList && m_windowList->isActive()) {
+            const auto windows = m_windowList->visibleWindowsTopToBottom();
+            if (!windows.isEmpty() && SpectacleCore::instance()) {
+                if (m_windowPicker) {
+                    m_windowPicker->deleteLater();
+                    m_windowPicker = nullptr;
+                }
+                auto locker = std::make_shared<QEventLoopLocker>();
+                auto *picker = new WindowPickerController(windows, this);
+                m_windowPicker = picker;
+                connect(picker, &WindowPickerController::windowSelected, this, [this, flags, locker](const QString &uuid) {
+                    QTimer::singleShot(30, this, [this, uuid, flags, locker] {
+                        auto *source = new ScreenShotSourceWindow2(uuid, flags);
+                        connect(source, &ScreenShotSource2::finished, this, [locker](const ResultVariant &) {
+                            QTimer::singleShot(100, qApp, [locker] { });
+                        });
+                        trackSource(source);
+                    });
+                });
+                connect(picker, &WindowPickerController::canceled, this, [this, locker] {
+                    Q_EMIT newScreenshotCanceled();
+                    QTimer::singleShot(100, qApp, [locker] { });
+                });
+                picker->start(SpectacleCore::instance()->getQmlEngine());
+                break;
+            }
+        }
         takeScreenShotInteractive(InteractiveKind::Window, flags);
         break;
     case GrabMode::AllScreensScaled:
@@ -514,6 +561,11 @@ void ImagePlatformKWin::takeScreenShotArea(const QRect &area, ScreenShotFlags fl
 void ImagePlatformKWin::takeScreenShotInteractive(InteractiveKind kind, ScreenShotFlags flags)
 {
     trackSource(new ScreenShotSourceInteractive2(kind, flags));
+}
+
+void ImagePlatformKWin::takeScreenShotWindow(const QString &uuid, ScreenShotFlags flags)
+{
+    trackSource(new ScreenShotSourceWindow2(uuid, flags));
 }
 
 void ImagePlatformKWin::takeScreenShotActiveWindow(ScreenShotFlags flags)

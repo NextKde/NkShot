@@ -24,6 +24,9 @@ QQC.MenuItem {
 
     // Optional explicit glyph; leave empty to use icon.name or the Action's.
     property string symbol: ""
+    property bool hasSubMenu: false
+    readonly property bool showsSubMenu: Boolean(root.subMenu) || root.hasSubMenu
+    arrow: null
 
     // Size of the glyph column. Matches what the style uses for label-sized
     // icons, so menus keep their previous metrics.
@@ -167,6 +170,18 @@ QQC.MenuItem {
                     sequence: root.action && root.action.shortcut !== undefined
                         ? root.action.shortcut : ""
                 }
+            }
+
+            Symbols.Icon {
+                id: subMenuArrow
+                Layout.alignment: Qt.AlignVCenter
+                Layout.preferredWidth: 12
+                Layout.preferredHeight: 12
+                visible: root.showsSubMenu
+                name: "chevron_right"
+                size: 12
+                color: !root.enabled ? root.Kirigami.Theme.disabledTextColor : root.palette.windowText
+                opacity: root.enabled ? 0.65 : 1
             }
         }
     }

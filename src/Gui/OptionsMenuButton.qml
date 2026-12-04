@@ -11,6 +11,7 @@ TtToolButton {
     }
     property alias menu: optionsMenu
     symbol: "configure"
+    hasMenu: true
     text: i18nc("@action", "Options")
     down: pressed || menu.visible
     Accessible.role: Accessible.ButtonMenu

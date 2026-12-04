@@ -20,7 +20,6 @@
 #include "Gui/PinnedImageWindow.h"
 #include "Gui/QuickNoteWindow.h"
 #include "Gui/RecordingCountdownWindow.h"
-#include "Gui/ScrollCaptureWindow.h"
 #include "Gui/Selection.h"
 #include "Gui/SelectionEditor.h"
 #include "Gui/SpectacleWindow.h"
@@ -225,15 +224,30 @@ SpectacleCore::SpectacleCore(QObject *parent)
                 exportActions.setFlag(ExportManager::Action::CopyImage, false);
                 m_ocrExportInProgress = false;
             }
+            const bool explicitUserAction = actions.testFlag(ExportManager::UserAction);
             const bool willQuit = exportActions.testAnyFlags(ExportManager::AnyAction) //
-                && exportActions.testFlag(ExportManager::UserAction) //
+                && explicitUserAction //
                 && Settings::quitAfterSaveCopyExport();
             m_returnToViewer &= !willQuit;
             const auto image = m_annotationDocument->renderToImage();
             if (!image.isNull()) {
                 playShutterSound();
             }
-            showCaptureThumbnail(image);
+            if (!willQuit) {
+                QString statusText;
+                if (explicitUserAction) {
+                    const bool didSave = exportActions.testAnyFlags(ExportManager::AnySave);
+                    const bool didCopy = exportActions.testFlag(ExportManager::CopyImage);
+                    if (didSave && didCopy) {
+                        statusText = i18nc("@info", "Saved & Copied");
+                    } else if (didSave) {
+                        statusText = i18nc("@info", "Saved");
+                    } else if (didCopy) {
+                        statusText = i18nc("@info", "Copied");
+                    }
+                }
+                showCaptureThumbnail(image, statusText);
+            }
             SpectacleWindow::setTitleForAll(SpectacleWindow::Unsaved);
             if (m_startMode != StartMode::Background) {
                 ExportManager::instance()->scanQRCode();
@@ -1306,39 +1320,11 @@ void SpectacleCore::pinCaptureSelection(QScreen *preferredScreen)
         return;
     }
     QScreen *targetScreen = preferredScreen ? preferredScreen : QGuiApplication::screenAt(selectionRect.center().toPoint());
-    if (targetScreen) {
-        pinned->setScreen(targetScreen);
-        const QRect avail = targetScreen->availableGeometry();
-        const QPoint desired = selectionRect.topLeft().toPoint();
-        const int maxX = qMax(avail.left(), avail.right() - pinned->width() + 1);
-        const int maxY = qMax(avail.top(), avail.bottom() - pinned->height() + 1);
-        pinned->setPosition(QPoint(qBound(avail.left(), desired.x(), maxX), qBound(avail.top(), desired.y(), maxY)));
-    }
+    pinned->prepareComparisonPin(targetScreen);
     ++m_captureEpoch;
     pinned->show();
     pinned->requestActivate();
     QMetaObject::invokeMethod(this, &SpectacleCore::deleteWindows, Qt::QueuedConnection);
-}
-
-void SpectacleCore::startScrollCaptureFromOverlay()
-{
-    if (m_videoMode) {
-        return;
-    }
-    ++m_captureEpoch;
-    QMetaObject::invokeMethod(
-        this,
-        [this] {
-            auto *view = new ScrollCaptureWindow(getQmlEngine());
-            if (view->status() != QQuickView::Ready) {
-                delete view;
-                return;
-            }
-            view->show();
-            view->requestActivate();
-            deleteWindows();
-        },
-        Qt::QueuedConnection);
 }
 
 QColor SpectacleCore::sampleCaptureColor(const QPointF &logicalPos) const
@@ -1400,7 +1386,7 @@ void SpectacleCore::showErrorMessage(const QString &message)
     }
 }
 
-void SpectacleCore::showCaptureThumbnail(const QImage &image)
+void SpectacleCore::showCaptureThumbnail(const QImage &image, const QString &statusText)
 {
     if (m_startMode != StartMode::Gui || !m_returnToViewer || image.isNull()) {
         setCaptureThumbnailsVisible(true);
@@ -1410,7 +1396,7 @@ void SpectacleCore::showCaptureThumbnail(const QImage &image)
     if (!screen) {
         screen = QGuiApplication::primaryScreen();
     }
-    auto *thumbnail = new CaptureThumbnailWindow(image, getQmlEngine(), screen, Settings::captureThumbnailSeconds() * 1000);
+    auto *thumbnail = new CaptureThumbnailWindow(image, getQmlEngine(), screen, Settings::captureThumbnailSeconds() * 1000, statusText);
     if (!thumbnail->rootObject()) {
         delete thumbnail;
         setCaptureThumbnailsVisible(true);

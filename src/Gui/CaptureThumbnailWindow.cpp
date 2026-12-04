@@ -49,9 +49,10 @@ private:
 quint64 s_nextThumbId = 0;
 }
 
-CaptureThumbnailWindow::CaptureThumbnailWindow(const QImage &image, QQmlEngine *engine, QScreen *targetScreen, int timeoutMs)
+CaptureThumbnailWindow::CaptureThumbnailWindow(const QImage &image, QQmlEngine *engine, QScreen *targetScreen, int timeoutMs, const QString &statusText)
     : QQuickView(engine, nullptr)
     , m_image(image)
+    , m_statusText(statusText)
     , m_providerId(QStringLiteral("nkshotthumb%1").arg(++s_nextThumbId))
     , m_sharedEngine(engine)
     , m_remainingMs(timeoutMs)

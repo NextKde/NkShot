@@ -5,6 +5,7 @@
 #include <QImage>
 #include <QPointer>
 #include <QQuickView>
+#include <QTimer>
 #include <QVariantList>
 #include <atomic>
 #include <memory>
@@ -26,6 +27,8 @@ class PinnedImageWindow : public QQuickView
     Q_PROPERTY(QSize snapshotSize READ snapshotSize CONSTANT)
     Q_PROPERTY(bool stayOnTop READ stayOnTop WRITE setStayOnTop NOTIFY stayOnTopChanged)
     Q_PROPERTY(bool comparisonPin READ comparisonPin NOTIFY comparisonPinChanged)
+    Q_PROPERTY(bool collapsed READ collapsed WRITE setCollapsed NOTIFY collapsedChanged)
+    Q_PROPERTY(bool clickThrough READ clickThrough WRITE setClickThrough NOTIFY clickThroughChanged)
 public:
     PinnedImageWindow(const QImage &image, QQmlEngine *engine);
     void prepareComparisonPin(QScreen *targetScreen);
@@ -34,10 +37,23 @@ public:
     {
         return m_comparisonPin;
     }
+    bool collapsed() const
+    {
+        return m_collapsed;
+    }
+    void setCollapsed(bool value);
+    bool clickThrough() const
+    {
+        return m_clickThrough;
+    }
+    void setClickThrough(bool value);
     Q_INVOKABLE bool startPinMove();
     Q_INVOKABLE void moveComparisonPin(qreal dx, qreal dy);
-    Q_INVOKABLE void beginComparisonResize(const QPointF &pointer);
-    Q_INVOKABLE void resizeComparisonPin(bool fromLeft, bool fromTop, const QPointF &pointer);
+    Q_INVOKABLE void beginComparisonResize();
+    Q_INVOKABLE void resizeComparisonPin(bool fromLeft, bool fromTop, qreal dx, qreal dy);
+    Q_INVOKABLE void endComparisonResize();
+    Q_INVOKABLE void scaleComparisonPin(qreal factor);
+    Q_INVOKABLE void resetComparisonSize();
     ~PinnedImageWindow() override;
     QUrl imageSource() const;
     QSize snapshotSize() const { return m_image.size(); }
@@ -70,12 +86,19 @@ Q_SIGNALS:
     void textExtractionStatus(const QString &message);
     void stayOnTopChanged();
     void comparisonPinChanged();
+    void collapsedChanged();
+    void clickThroughChanged();
     void imageCopied();
     void saveFinished(const QString &message, bool success);
 protected:
     bool event(QEvent *event) override;
 private:
     void setComparisonPosition(const QPoint &position);
+    void updateClickThroughMask();
+    void onFrameCommitted();
+    void applyPendingComparisonResize();
+    void applyPendingComparisonScale();
+    void applyPendingComparisonMove();
     void showExtractedText(const QString &text);
     void extractTextRegion(const QRect &area, const QString &language);
     void setWordSelection(int index, bool extend);
@@ -99,7 +122,21 @@ private:
     QPointer<QObject> m_saveDialog;
     std::unique_ptr<QEventLoopLocker> m_comparisonLocker;
     QRect m_comparisonResizeStart;
-    QPointF m_comparisonResizePointer;
+    QSize m_initialComparisonSize;
+    QSize m_expandedSize;
     QPoint m_comparisonPosition;
+    QPoint m_expandedPosition;
+    QPoint m_pendingMoveDelta;
+    QTimer m_frameReleaseTimer;
+    qreal m_pendingWheelFactor = 1.0;
+    qreal m_pendingResizeDx = 0;
+    qreal m_pendingResizeDy = 0;
+    bool m_pendingResizeFromLeft = false;
+    bool m_pendingResizeFromTop = false;
+    bool m_resizePending = false;
+    bool m_movePending = false;
+    bool m_waitingForFrame = false;
+    bool m_collapsed = false;
+    bool m_clickThrough = false;
     bool m_comparisonPin = false;
 };

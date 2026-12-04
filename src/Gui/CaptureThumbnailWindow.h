@@ -20,11 +20,12 @@ class CaptureThumbnailWindow : public QQuickView
     Q_OBJECT
     Q_PROPERTY(QUrl imageSource READ imageSource CONSTANT)
     Q_PROPERTY(QSize imageSize READ imageSize CONSTANT)
+    Q_PROPERTY(QString statusText READ statusText CONSTANT)
     Q_PROPERTY(bool copied READ copied NOTIFY copiedChanged)
     Q_PROPERTY(bool dismissing READ dismissing NOTIFY dismissingChanged)
 
 public:
-    CaptureThumbnailWindow(const QImage &image, QQmlEngine *engine, QScreen *screen, int timeoutMs);
+    CaptureThumbnailWindow(const QImage &image, QQmlEngine *engine, QScreen *screen, int timeoutMs, const QString &statusText = {});
     ~CaptureThumbnailWindow() override;
 
     const QImage &image() const
@@ -37,6 +38,10 @@ public:
     QSize imageSize() const
     {
         return m_image.size();
+    }
+    QString statusText() const
+    {
+        return m_statusText;
     }
     bool copied() const
     {
@@ -65,6 +70,7 @@ private:
     void applyStackOffset(int offset);
 
     QImage m_image;
+    QString m_statusText;
     QString m_providerId;
     QPointer<QQmlEngine> m_sharedEngine;
     QEventLoopLocker m_locker;

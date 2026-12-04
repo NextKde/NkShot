@@ -2,8 +2,11 @@
 import QtQuick
 import QtQuick.Controls as QQC
 import QtQuick.Effects
+import QtQuick.Layouts
 import QtQuick.Shapes
+import QtQuick.Window
 import Kos.Ui as Kos
+import org.kde.spectacle.private
 
 QQC.Pane {
     id: root
@@ -11,11 +14,33 @@ QQC.Pane {
     palette.windowText: Kos.AppTheme.paletteText
     palette.text: Kos.AppTheme.paletteText
     palette.buttonText: Kos.AppTheme.paletteText
-    readonly property real cornerRadius: pinnedWindow.comparisonPin ? pinMask.radius : 0
-    readonly property int frameInset: pinnedWindow.comparisonPin ? 11 : 0
+    readonly property real dpr: Math.max(1, Window.window ? Window.window.devicePixelRatio : 1)
+    readonly property real cornerRadius: pinnedWindow.comparisonPin ? 14 : 0
+    readonly property int frameInset: pinnedWindow.comparisonPin ? 10 : 0
+    readonly property color borderColor: Kos.AppTheme.dark ? "#3C424F" : "#CBD2DC"
     readonly property color frameColor: Qt.rgba(1, 1, 1, Kos.AppTheme.dark ? 0.30 : 0.46)
     property bool showResizeIntro: false
-    readonly property int cornerHitSize: 30
+    property bool resizing: false
+    property real pinOpacity: 1.0
+    property string hudText: ""
+    readonly property int cornerHitSize: 28
+
+    function showHud(text) {
+        root.hudText = text
+        hudTimer.restart()
+    }
+
+    function openContextMenuAt(xPos, yPos) {
+        const px = Math.max(8, Math.min(xPos, root.width - pinContextMenu.width - 8))
+        const py = Math.max(8, Math.min(yPos, root.height - pinContextMenu.height - 8))
+        pinContextMenu.popup(root, px, py)
+    }
+
+    Timer {
+        id: hudTimer
+        interval: 1200
+        onTriggered: root.hudText = ""
+    }
 
     Connections {
         target: pinnedWindow
@@ -33,19 +58,44 @@ QQC.Pane {
     }
 
     background: Item {
-        ContinuousCornerSurface {
+        Rectangle {
             anchors.fill: parent
-            anchors.margins: root.frameInset
+            anchors.margins: root.frameInset + 1
             radius: root.cornerRadius
             color: Kos.AppTheme.contentSecondaryBackground
+            visible: !pinnedWindow.comparisonPin || GraphicsInfo.api === GraphicsInfo.Software
+            antialiasing: true
+        }
+    }
+
+    ContinuousCornerSurface {
+        id: pinShadowCaster
+        anchors.fill: viewport
+        anchors.margins: 1
+        radius: Math.max(0, root.cornerRadius - 1)
+        color: Kos.AppTheme.dark ? "#1B1E24" : "#FFFFFF"
+        visible: pinnedWindow.comparisonPin && !pinnedWindow.collapsed && GraphicsInfo.api !== GraphicsInfo.Software
+        opacity: root.pinOpacity
+        layer.enabled: visible
+        layer.effect: MultiEffect {
+            shadowEnabled: true
+            shadowOpacity: 0.24
+            shadowBlur: 0.65
+            shadowVerticalOffset: 4
+            blurMax: 14
         }
     }
 
     ContinuousCornerSurface {
         id: pinMask
         anchors.fill: viewport
+        radius: root.cornerRadius
+        color: "white"
         visible: false
         layer.enabled: viewport.layer.enabled
+        layer.smooth: true
+        layer.samples: 4
+        layer.textureSize: Qt.size(Math.max(1, Math.round(width * root.dpr)), Math.max(1, Math.round(height * root.dpr)))
     }
 
     HoverHandler {
@@ -57,7 +107,9 @@ QQC.Pane {
         objectName: "nkshotPinViewport"
         anchors.fill: parent
         anchors.margins: root.frameInset
+        visible: !pinnedWindow.collapsed
         clip: true
+        opacity: root.pinOpacity
         layer.enabled: pinnedWindow.comparisonPin && GraphicsInfo.api !== GraphicsInfo.Software
         layer.effect: MultiEffect {
             maskEnabled: true
@@ -121,14 +173,35 @@ QQC.Pane {
         }
 
         TapHandler {
-            enabled: pinnedWindow.comparisonPin
-            onDoubleTapped: viewport.fitImage()
+            enabled: pinnedWindow.comparisonPin && !pinnedWindow.collapsed && !pinnedWindow.clickThrough
+            onDoubleTapped: {
+                viewport.fitImage()
+                root.pinOpacity = 1.0
+                root.showHud(i18nc("@action", "Fit to view") + " · " + Math.round(viewport.imageScale * 100) + "%")
+            }
+        }
+
+        TapHandler {
+            enabled: !pinnedWindow.collapsed && !pinnedWindow.clickThrough
+            acceptedButtons: Qt.RightButton
+            onTapped: eventPoint => root.openContextMenuAt(eventPoint.position.x + viewport.x, eventPoint.position.y + viewport.y)
         }
 
         WheelHandler {
             target: null
-            onWheel: event => viewport.zoomTo(
-                viewport.imageScale * Math.pow(1.2, event.angleDelta.y / 120), event.x, event.y)
+            onWheel: event => {
+                const delta = event.angleDelta.y !== 0 ? event.angleDelta.y : event.pixelDelta.y * 2
+                if (delta === 0)
+                    return
+                if (pinnedWindow.comparisonPin && (event.modifiers & Qt.ControlModifier)) {
+                    const step = delta > 0 ? 0.08 : -0.08
+                    root.pinOpacity = Math.max(0.25, Math.min(1.0, root.pinOpacity + step))
+                    root.showHud(i18nc("@info", "Opacity %1%", Math.round(root.pinOpacity * 100)))
+                } else {
+                    viewport.zoomTo(viewport.imageScale * Math.pow(1.2, delta / 120), event.x, event.y)
+                    root.showHud(Math.round(viewport.imageScale * 100) + "%")
+                }
+            }
         }
     }
 
@@ -136,7 +209,7 @@ QQC.Pane {
         id: pinBackdrop
         sourceItem: viewport
         registerAsDefault: false
-        active: !Kos.AppTheme.reduceTransparency && GraphicsInfo.api !== GraphicsInfo.Software
+        active: !root.resizing && !pinnedWindow.collapsed && !Kos.AppTheme.reduceTransparency && GraphicsInfo.api !== GraphicsInfo.Software
         blur: 0.35
         maximumTextureSize: 1024
     }
@@ -146,17 +219,17 @@ QQC.Pane {
         objectName: "nkshotPinMove"
         anchors.top: parent.top
         anchors.left: parent.left
-        anchors.margins: root.frameInset + 7
-        z: 4
-        width: 28
-        height: 28
+        anchors.margins: root.frameInset + 8
+        z: 5
+        width: 26
+        height: 26
         materialForm: false
         backdrop: pinBackdrop
         fillOpacity: 0.72
         iconOnly: true
         iconName: "hand_raised"
-        iconSize: 14
-        visible: pinnedWindow.comparisonPin && (rootHover.hovered || grip.pressed)
+        iconSize: 13
+        visible: pinnedWindow.comparisonPin && !pinnedWindow.collapsed && !pinnedWindow.clickThrough && (rootHover.hovered || grip.pressed)
         Accessible.name: i18nc("@action", "Move pinned image")
         Kos.KosToolTip { target: moveHandle; text: moveHandle.Accessible.name }
 
@@ -179,38 +252,14 @@ QQC.Pane {
         }
     }
 
-    Kos.LiquidActionButtonGroup {
-        anchors.top: parent.top
-        anchors.right: parent.right
-        anchors.margins: root.frameInset + 7
-        z: 4
-        visible: pinnedWindow.comparisonPin && (rootHover.hovered || activeFocus)
-        materialForm: false
-        backdrop: pinBackdrop
-        fillOpacity: 0.72
-        buttonSize: 28
-        iconSize: 14
-        icons: ["zoom_in", "zoom_out", "xmark"]
-        labels: [i18nc("@action", "Zoom In"), i18nc("@action", "Zoom Out"), i18nc("@action", "Close")]
-        objectNames: ["nkshotPinZoomIn", "nkshotPinZoomOut", "nkshotPinCloseComparison"]
-        onTriggered: index => {
-            if (index === 0) {
-                viewport.zoomBy(1.25)
-            } else if (index === 1) {
-                viewport.zoomBy(1 / 1.25)
-            } else {
-                pinnedWindow.close()
-            }
-        }
-    }
-
     ContinuousCornerSurface {
         anchors.fill: viewport
         z: 3
-        visible: pinnedWindow.comparisonPin
+        visible: pinnedWindow.comparisonPin && !pinnedWindow.collapsed
+        opacity: root.pinOpacity
         radius: root.cornerRadius
-        borderWidth: 5
-        color: root.frameColor
+        borderWidth: 1
+        color: root.borderColor
     }
 
     Repeater {
@@ -221,6 +270,7 @@ QQC.Pane {
             readonly property bool fromLeft: index % 2 === 0
             readonly property bool fromTop: index < 2
             objectName: "nkshotPinResizeCorner" + index
+            visible: !pinnedWindow.collapsed && !pinnedWindow.clickThrough
             anchors.left: fromLeft ? parent.left : undefined
             anchors.right: fromLeft ? undefined : parent.right
             anchors.top: fromTop ? parent.top : undefined
@@ -257,13 +307,24 @@ QQC.Pane {
             hoverEnabled: true
             cursorShape: fromLeft === fromTop ? Qt.SizeFDiagCursor : Qt.SizeBDiagCursor
             preventStealing: true
+            property point pressPoint
             onPressed: mouse => {
+                pressPoint = Qt.point(mouse.x, mouse.y)
+                root.resizing = true
                 viewport.fitImage()
-                pinnedWindow.beginComparisonResize(mapToItem(root, mouse.x, mouse.y))
+                pinnedWindow.beginComparisonResize()
             }
             onPositionChanged: mouse => {
                 if (pressed)
-                    pinnedWindow.resizeComparisonPin(fromLeft, fromTop, mapToItem(root, mouse.x, mouse.y))
+                    pinnedWindow.resizeComparisonPin(fromLeft, fromTop, mouse.x - pressPoint.x, mouse.y - pressPoint.y)
+            }
+            onReleased: {
+                root.resizing = false
+                pinnedWindow.endComparisonResize()
+            }
+            onCanceled: {
+                root.resizing = false
+                pinnedWindow.endComparisonResize()
             }
         }
     }
@@ -273,37 +334,71 @@ QQC.Pane {
         objectName: "nkshotPinActions"
         anchors.top: parent.top
         anchors.right: parent.right
-        anchors.margins: 10
-        z: 4
+        anchors.margins: root.frameInset + 8
+        z: 5
         materialForm: false
         backdrop: pinBackdrop
+        fillOpacity: pinnedWindow.comparisonPin ? 0.72 : Kos.LiquidStyle.controlFillOpacity
+        buttonSize: pinnedWindow.comparisonPin ? 26 : Kos.LiquidStyle.toolbarButtonHeight
+        iconSize: pinnedWindow.comparisonPin ? 13 : Kos.LiquidStyle.toolbarIconSize
         property bool copied: false
-        opacity: !pinnedWindow.comparisonPin && rootHover.hovered ? 1 : 0
-        visible: !pinnedWindow.comparisonPin && opacity > 0
+        opacity: !pinnedWindow.collapsed && !pinnedWindow.clickThrough && (rootHover.hovered || activeFocus) ? 1 : 0
+        visible: opacity > 0
         Behavior on opacity {
             NumberAnimation {
                 duration: 150
                 easing.type: Easing.OutCubic
             }
         }
-        icons: ["pin", copied ? "checkmark" : "square_on_square", "arrow_down_doc", "xmark"]
-        labels: [
-            i18nc("@action", "Stay on Top"),
-            copied ? i18nc("@info", "Copied") : i18nc("@action", "Copy"),
-            i18nc("@action", "Save As…"),
-            i18nc("@action", "Close")
-        ]
-        objectNames: ["nkshotPinTop", "nkshotPinCopy", "nkshotPinSave", "nkshotPinClose"]
-        checkedActions: [pinnedWindow.stayOnTop, false, false, false]
+        icons: pinnedWindow.comparisonPin
+            ? ["zoom_in", "zoom_out", copied ? "checkmark" : "square_on_square", "arrow_down_doc", "chevron_up", "xmark"]
+            : ["pin", copied ? "checkmark" : "square_on_square", "arrow_down_doc", "xmark"]
+        labels: pinnedWindow.comparisonPin
+            ? [
+                i18nc("@action", "Zoom In"),
+                i18nc("@action", "Zoom Out"),
+                copied ? i18nc("@info", "Copied") : i18nc("@action", "Copy"),
+                i18nc("@action", "Save As…"),
+                i18nc("@action", "Collapse to pill"),
+                i18nc("@action", "Close")
+            ]
+            : [
+                i18nc("@action", "Stay on Top"),
+                copied ? i18nc("@info", "Copied") : i18nc("@action", "Copy"),
+                i18nc("@action", "Save As…"),
+                i18nc("@action", "Close")
+            ]
+        objectNames: pinnedWindow.comparisonPin
+            ? ["nkshotPinZoomIn", "nkshotPinZoomOut", "nkshotPinCopy", "nkshotPinSave", "nkshotPinCollapse", "nkshotPinClose"]
+            : ["nkshotPinTop", "nkshotPinCopy", "nkshotPinSave", "nkshotPinClose"]
+        checkedActions: pinnedWindow.comparisonPin ? [] : [pinnedWindow.stayOnTop, false, false, false]
         onTriggered: index => {
-            if (index === 0) {
-                pinnedWindow.stayOnTop = !pinnedWindow.stayOnTop
-            } else if (index === 1) {
-                pinnedWindow.copyImage()
-            } else if (index === 2) {
-                pinnedWindow.saveAs()
-            } else if (index === 3) {
-                pinnedWindow.close()
+            if (pinnedWindow.comparisonPin) {
+                if (index === 0) {
+                    viewport.zoomBy(1.25)
+                    root.showHud(Math.round(viewport.imageScale * 100) + "%")
+                } else if (index === 1) {
+                    viewport.zoomBy(1 / 1.25)
+                    root.showHud(Math.round(viewport.imageScale * 100) + "%")
+                } else if (index === 2) {
+                    pinnedWindow.copyImage()
+                } else if (index === 3) {
+                    pinnedWindow.saveAs()
+                } else if (index === 4) {
+                    pinnedWindow.collapsed = true
+                } else if (index === 5) {
+                    pinnedWindow.close()
+                }
+            } else {
+                if (index === 0) {
+                    pinnedWindow.stayOnTop = !pinnedWindow.stayOnTop
+                } else if (index === 1) {
+                    pinnedWindow.copyImage()
+                } else if (index === 2) {
+                    pinnedWindow.saveAs()
+                } else if (index === 3) {
+                    pinnedWindow.close()
+                }
             }
         }
         Connections {
@@ -320,12 +415,270 @@ QQC.Pane {
         }
     }
 
+    Item {
+        id: hudPill
+        objectName: "nkshotPinHud"
+        anchors.horizontalCenter: parent.horizontalCenter
+        anchors.bottom: parent.bottom
+        anchors.bottomMargin: root.frameInset + 10
+        z: 6
+        implicitWidth: hudLabel.implicitWidth + 22
+        implicitHeight: Math.max(26, hudLabel.implicitHeight + 10)
+        opacity: root.hudText.length > 0 && !pinnedWindow.collapsed ? 1 : 0
+        visible: opacity > 0
+        Behavior on opacity {
+            NumberAnimation { duration: Settings.reduceUiMotion ? 0 : 150; easing.type: Easing.OutCubic }
+        }
+        Kos.VisionGlass {
+            anchors.fill: parent
+            sourceItem: null
+            radius: height / 2
+            reduceTransparency: !Settings.useLiquidMaterial
+        }
+        QQC.Label {
+            id: hudLabel
+            anchors.centerIn: parent
+            text: root.hudText
+            textFormat: Text.PlainText
+            font.pixelSize: 12
+            font.weight: Font.Medium
+            color: "#F5F7FA"
+        }
+    }
+
+    Item {
+        id: clickThroughExitPill
+        objectName: "nkshotPinExitClickThrough"
+        visible: pinnedWindow.comparisonPin && !pinnedWindow.collapsed && pinnedWindow.clickThrough
+        x: Math.max(0, root.width - root.frameInset - 98)
+        y: root.frameInset + 6
+        width: 92
+        height: 28
+        z: 7
+        Kos.VisionGlass {
+            anchors.fill: parent
+            sourceItem: null
+            radius: height / 2
+            reduceTransparency: !Settings.useLiquidMaterial
+        }
+        RowLayout {
+            anchors.centerIn: parent
+            spacing: 5
+            Kos.VectorIcon {
+                name: "eye_slash"
+                size: 12
+                color: "#F5F7FA"
+            }
+            QQC.Label {
+                text: i18nc("@action", "Exit pass-through")
+                textFormat: Text.PlainText
+                font.pixelSize: 11
+                font.weight: Font.Medium
+                color: "#F5F7FA"
+            }
+        }
+        MouseArea {
+            anchors.fill: parent
+            cursorShape: Qt.PointingHandCursor
+            onClicked: {
+                pinnedWindow.clickThrough = false
+                root.pinOpacity = 1.0
+            }
+        }
+    }
+
+    Item {
+        id: collapsedPill
+        objectName: "nkshotPinCollapsedPill"
+        visible: pinnedWindow.comparisonPin && pinnedWindow.collapsed
+        anchors.fill: parent
+        anchors.margins: 8
+        z: 8
+        Kos.VisionGlass {
+            anchors.fill: parent
+            sourceItem: null
+            radius: height / 2
+            reduceTransparency: !Settings.useLiquidMaterial
+        }
+        RowLayout {
+            anchors.fill: parent
+            anchors.leftMargin: 10
+            anchors.rightMargin: 8
+            spacing: 6
+            Kos.VectorIcon {
+                name: "pin"
+                size: 12
+                color: "#F5F7FA"
+            }
+            QQC.Label {
+                Layout.fillWidth: true
+                text: i18nc("@info", "Pinned")
+                textFormat: Text.PlainText
+                elide: Text.ElideRight
+                font.pixelSize: 12
+                font.weight: Font.Medium
+                color: "#F5F7FA"
+            }
+            MouseArea {
+                width: 18
+                height: 18
+                cursorShape: Qt.PointingHandCursor
+                onClicked: pinnedWindow.close()
+                Kos.VectorIcon {
+                    anchors.centerIn: parent
+                    name: "xmark"
+                    size: 11
+                    color: "#F5F7FA"
+                }
+            }
+        }
+        MouseArea {
+            anchors.fill: parent
+            anchors.rightMargin: 28
+            cursorShape: Qt.PointingHandCursor
+            property point pressPoint
+            property bool dragged: false
+            property bool systemMove: false
+            onPressed: mouse => {
+                pressPoint = Qt.point(mouse.x, mouse.y)
+                dragged = false
+                systemMove = pinnedWindow.startPinMove()
+            }
+            onPositionChanged: mouse => {
+                if (pressed && !systemMove && Math.hypot(mouse.x - pressPoint.x, mouse.y - pressPoint.y) >= 4) {
+                    dragged = true
+                    pinnedWindow.moveComparisonPin(mouse.x - pressPoint.x, mouse.y - pressPoint.y)
+                }
+            }
+            onClicked: {
+                if (!dragged) {
+                    pinnedWindow.collapsed = false
+                }
+            }
+        }
+    }
+
+    GlassMenu {
+        id: pinContextMenu
+        objectName: "nkshotPinContextMenu"
+        smartPlacement: false
+        width: Math.min(220, Math.max(176, root.width - 16))
+        height: contentItem ? Math.min(contentItem.contentHeight + topPadding + bottomPadding, Math.max(80, root.height - 16)) : implicitHeight
+
+        GlassMenuItem {
+            text: i18nc("@action", "Actual size")
+            icon.name: "zoom-in"
+            onTriggered: {
+                viewport.zoomTo(1, viewport.width / 2, viewport.height / 2)
+                root.showHud("100%")
+            }
+        }
+        GlassMenuItem {
+            text: i18nc("@action", "Fit to view")
+            icon.name: "zoom-out"
+            onTriggered: {
+                viewport.fitImage()
+                root.showHud(i18nc("@action", "Fit to view") + " · " + Math.round(viewport.imageScale * 100) + "%")
+            }
+        }
+        GlassMenuItem {
+            text: i18nc("@action", "Extract text")
+            icon.name: "document-scan"
+            enabled: !pinnedWindow.extractingText
+            onTriggered: pinnedWindow.extractText()
+        }
+        GlassMenuItem {
+            text: i18nc("@action", "Edit in NkShot…")
+            icon.name: "document-edit"
+            onTriggered: pinnedWindow.editCopy()
+        }
+        QQC.MenuSeparator {
+            visible: pinnedWindow.comparisonPin
+            height: visible ? implicitHeight : 0
+        }
+        GlassMenu {
+            id: opacitySubMenu
+            title: i18nc("@action:menu", "Opacity")
+            icon.name: "color-management"
+            enabled: pinnedWindow.comparisonPin
+            GlassMenuItem {
+                text: "100%"
+                checkable: true
+                checked: Math.abs(root.pinOpacity - 1.0) < 0.03
+                onTriggered: {
+                    root.pinOpacity = 1.0
+                    root.showHud(i18nc("@info", "Opacity %1%", 100))
+                }
+            }
+            GlassMenuItem {
+                text: "75%"
+                checkable: true
+                checked: Math.abs(root.pinOpacity - 0.75) < 0.03
+                onTriggered: {
+                    root.pinOpacity = 0.75
+                    root.showHud(i18nc("@info", "Opacity %1%", 75))
+                }
+            }
+            GlassMenuItem {
+                text: "50%"
+                checkable: true
+                checked: Math.abs(root.pinOpacity - 0.5) < 0.03
+                onTriggered: {
+                    root.pinOpacity = 0.5
+                    root.showHud(i18nc("@info", "Opacity %1%", 50))
+                }
+            }
+            GlassMenuItem {
+                text: "30%"
+                checkable: true
+                checked: Math.abs(root.pinOpacity - 0.3) < 0.03
+                onTriggered: {
+                    root.pinOpacity = 0.3
+                    root.showHud(i18nc("@info", "Opacity %1%", 30))
+                }
+            }
+        }
+        GlassMenuItem {
+            visible: pinnedWindow.comparisonPin
+            height: visible ? implicitHeight : 0
+            text: i18nc("@action", "Click-through mode")
+            icon.name: "view-preview"
+            onTriggered: {
+                root.pinOpacity = Math.min(root.pinOpacity, 0.5)
+                pinnedWindow.clickThrough = true
+            }
+        }
+        GlassMenuItem {
+            visible: pinnedWindow.comparisonPin
+            height: visible ? implicitHeight : 0
+            text: i18nc("@action", "Collapse to pill")
+            symbol: "chevron_up"
+            onTriggered: pinnedWindow.collapsed = true
+        }
+        QQC.MenuSeparator {}
+        GlassMenuItem {
+            text: i18nc("@action", "Copy")
+            icon.name: "edit-copy"
+            onTriggered: pinnedWindow.copyImage()
+        }
+        GlassMenuItem {
+            text: i18nc("@action", "Save As…")
+            icon.name: "document-save-as"
+            onTriggered: pinnedWindow.saveAs()
+        }
+        GlassMenuItem {
+            text: i18nc("@action", "Close")
+            icon.name: "window-close"
+            onTriggered: pinnedWindow.close()
+        }
+    }
+
     Rectangle {
         id: statusToast
         anchors.horizontalCenter: parent.horizontalCenter
         anchors.bottom: parent.bottom
-        anchors.bottomMargin: 10
-        z: 4
+        anchors.bottomMargin: root.frameInset + 10
+        z: 5
         radius: height / 2
         color: Qt.alpha(Kos.AppTheme.contentBackground, 0.88)
         border.width: 1
@@ -356,10 +709,20 @@ QQC.Pane {
         }
     }
 
-    Shortcut { sequence: "Escape"; onActivated: pinnedWindow.close() }
-    Shortcut { sequence: "Ctrl+0"; onActivated: viewport.fitImage() }
-    Shortcut { sequence: "Ctrl+1"; onActivated: viewport.zoomTo(1, viewport.width / 2, viewport.height / 2) }
-    Shortcut { sequences: [StandardKey.ZoomIn]; onActivated: viewport.zoomBy(1.25) }
-    Shortcut { sequences: [StandardKey.ZoomOut]; onActivated: viewport.zoomBy(1 / 1.25) }
+    Shortcut {
+        sequence: "Escape"
+        onActivated: {
+            if (pinnedWindow.clickThrough) {
+                pinnedWindow.clickThrough = false
+                root.pinOpacity = 1.0
+            } else {
+                pinnedWindow.close()
+            }
+        }
+    }
+    Shortcut { sequence: "Ctrl+0"; onActivated: { viewport.fitImage(); root.showHud(i18nc("@action", "Fit to view") + " · " + Math.round(viewport.imageScale * 100) + "%") } }
+    Shortcut { sequence: "Ctrl+1"; onActivated: { viewport.zoomTo(1, viewport.width / 2, viewport.height / 2); root.showHud("100%") } }
+    Shortcut { sequences: [StandardKey.ZoomIn]; onActivated: { viewport.zoomBy(1.25); root.showHud(Math.round(viewport.imageScale * 100) + "%") } }
+    Shortcut { sequences: [StandardKey.ZoomOut]; onActivated: { viewport.zoomBy(1 / 1.25); root.showHud(Math.round(viewport.imageScale * 100) + "%") } }
     Shortcut { sequences: [StandardKey.Copy]; onActivated: pinnedWindow.copyImage() }
 }

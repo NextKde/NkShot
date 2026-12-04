@@ -176,8 +176,7 @@ QQuickWindow *ViewerWindow::pinImage()
     if (image.isNull()) return nullptr;
     auto window = new PinnedImageWindow(image, engine());
     if (window->status() != QQuickView::Ready) { delete window; return nullptr; }
-    window->setScreen(screen());
-    window->setPosition(position() + QPoint(40, 40));
+    window->prepareComparisonPin(screen());
     window->show();
     return window;
 }

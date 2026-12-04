@@ -12,6 +12,7 @@ TtToolButton {
     }
     property alias menu: screenshotMenu
     symbol: "camera-photo"
+    hasMenu: true
     text: i18nc("@action select new screenshot mode", "New Screenshot")
     down: pressed || menu.visible
     Accessible.role: Accessible.ButtonMenu

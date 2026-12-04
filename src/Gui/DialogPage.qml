@@ -38,6 +38,7 @@ EmptyPage {
             implicitHeight: 30
             reduceMotion: Settings.reduceUiMotion
             text: i18nc("@action:menu", "More")
+            hasMenu: true
             checkable: true
             checked: startupMenu.visible
             Accessible.role: Accessible.ButtonMenu
@@ -76,6 +77,7 @@ EmptyPage {
                 GlassMenuItem {
                     text: i18n("Help")
                     icon.name: "help-contents"
+                    hasSubMenu: true
                     onTriggered: Qt.callLater(function() { HelpMenu.popup(startupMore) })
                 }
             }

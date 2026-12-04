@@ -15,6 +15,7 @@ QQC.ToolButton {
     // take their icon from an Action keep working: SymbolMap translates either
     // form.
     property string symbol: ""
+    property bool hasMenu: false
     property bool showDefaultToolTip: true
     property string toolTipText: ""
     readonly property bool visionHud: {
@@ -34,9 +35,14 @@ QQC.ToolButton {
     icon.width: root.effectiveIconSize
     icon.height: root.effectiveIconSize
     implicitHeight: root.effectiveButtonHeight
+    implicitWidth: display === QQC.ToolButton.IconOnly
+        ? (root.hasMenu ? implicitHeight + 14 : implicitHeight)
+        : implicitContentWidth + leftPadding + rightPadding
     topPadding: (height - Math.max(root.effectiveIconSize, implicitContentHeight)) / 2
     bottomPadding: topPadding
-    leftPadding: display === QQC.ToolButton.IconOnly ? (height - root.effectiveIconSize) / 2 : (root.visionHud ? 11 : 8)
+    leftPadding: display === QQC.ToolButton.IconOnly
+        ? (root.hasMenu ? Math.max(6, (width - implicitContentWidth) / 2) : (height - root.effectiveIconSize) / 2)
+        : (root.visionHud ? 11 : 8)
     rightPadding: leftPadding
     Binding {
         target: root
@@ -44,7 +50,9 @@ QQC.ToolButton {
         value: 15
         when: root.visionHud
     }
-    width: display === QQC.ToolButton.IconOnly ? height : implicitWidth
+    width: display === QQC.ToolButton.IconOnly
+        ? (root.hasMenu ? height + 14 : height)
+        : implicitWidth
     // Keep actions, accessibility and keyboard focus native. Only the
     // surrounding capsule is custom drawn.
     background: Rectangle {
@@ -76,6 +84,7 @@ QQC.ToolButton {
         spacing: Kirigami.Units.smallSpacing
         color: root.fgColor
         iconSize: root.effectiveIconSize
+        hasMenu: root.hasMenu
         mirrored: root.mirrored
         font: root.font
     }

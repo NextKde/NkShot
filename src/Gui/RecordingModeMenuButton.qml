@@ -13,6 +13,7 @@ TtToolButton {
     property alias menu: recordingMenu
     enabled: SpectacleCore.videoPlatform.supportedRecordingModes !== VideoPlatform.NoRecordingModes
     symbol: "camera-video"
+    hasMenu: true
     text: i18nc("@action select new recording mode", "New Recording")
     down: pressed || menu.visible
     Accessible.role: Accessible.ButtonMenu

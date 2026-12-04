@@ -165,11 +165,6 @@ void CaptureWindow::pinSelection()
     SpectacleCore::instance()->pinCaptureSelection(m_screenToFollow);
 }
 
-void CaptureWindow::startScrollCapture()
-{
-    SpectacleCore::instance()->startScrollCaptureFromOverlay();
-}
-
 void CaptureWindow::exposeEvent(QExposeEvent *event)
 {
     SpectacleWindow::exposeEvent(event);

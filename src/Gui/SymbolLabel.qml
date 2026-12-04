@@ -31,9 +31,13 @@ Item {
     property real iconSize: control && control.icon.height > 0 ? control.icon.height : 16
     property bool mirrored: control ? control.mirrored : false
     property font font: control ? control.font : Qt.application.font
+    property bool hasMenu: false
 
     readonly property bool hasIcon: symbol.length > 0 && display !== T.AbstractButton.TextOnly
     readonly property bool hasLabel: text.length > 0 && display !== T.AbstractButton.IconOnly
+    readonly property real chevronSize: 10
+    readonly property real chevronSpacing: hasLabel ? 4 : 2
+    readonly property real chevronExtra: hasMenu ? (chevronSpacing + chevronSize) : 0
 
     // Measure independently of the elided label's assigned width. Some Qt
     // styles report a zero implicit width once the label starts out clipped.
@@ -43,15 +47,11 @@ Item {
         font: root.font
     }
     implicitWidth: {
-        if (!hasLabel) {
-            return hasIcon ? iconSize : 0;
-        }
-        if (!hasIcon) {
-            return labelMetrics.advanceWidth;
-        }
-        return iconSize + spacing + labelMetrics.advanceWidth;
+        const base = !hasLabel ? (hasIcon ? iconSize : 0)
+            : (!hasIcon ? labelMetrics.advanceWidth : iconSize + spacing + labelMetrics.advanceWidth);
+        return base + chevronExtra;
     }
-    implicitHeight: Math.max(hasIcon ? iconSize : 0, hasLabel ? labelMetrics.height : 0)
+    implicitHeight: Math.max(hasIcon ? iconSize : 0, hasLabel ? labelMetrics.height : 0, hasMenu ? chevronSize : 0)
 
     Symbols.Icon {
         id: icon
@@ -72,13 +72,24 @@ Item {
         elide: Text.ElideRight
         verticalAlignment: Text.AlignVCenter
         anchors.verticalCenter: parent.verticalCenter
-        x: !root.hasIcon ? 0 : (root.mirrored ? 0 : root.iconSize + root.spacing)
+        x: root.mirrored ? root.chevronExtra : (root.hasIcon ? root.iconSize + root.spacing : 0)
         width: {
             if (!root.hasLabel) {
                 return 0;
             }
             const available = root.hasIcon ? root.width - root.iconSize - root.spacing : root.width;
-            return Math.max(0, available);
+            return Math.max(0, available - root.chevronExtra);
         }
+    }
+
+    Symbols.Icon {
+        id: menuChevron
+        visible: root.hasMenu
+        name: "chevron_down"
+        size: root.chevronSize
+        color: root.color
+        opacity: 0.78
+        anchors.verticalCenter: parent.verticalCenter
+        x: root.mirrored ? 0 : root.width - root.chevronSize
     }
 }
