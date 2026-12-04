@@ -544,6 +544,8 @@ void ViewerWindow::offerOpenedMedia(const QUrl &source, const QImage &image, boo
 
 ViewerWindow::~ViewerWindow()
 {
+    // QWindow can emit visibleChanged when destroying its native surface.
+    disconnect(this, &QWindow::visibleChanged, this, &ViewerWindow::openingMediaChanged);
     cancelClipExport();
     delete m_combineDialog;
     InlineMessageModel::instance()->clear();
