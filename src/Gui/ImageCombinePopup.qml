@@ -13,7 +13,9 @@ Kos.LiquidDialog {
     signal chooseImages(bool keepAllPixels, bool horizontal)
     width: Math.min(380, parent.width - 32)
     anchors.centerIn: parent
-    sourceItem: parent
+    cornerRadius: 20
+    padding: 20
+    closePolicy: QQC.Popup.CloseOnEscape | QQC.Popup.CloseOnPressOutside
     focus: true
     // Keep the title and actions in the content layout, including in compact windows.
     header: null

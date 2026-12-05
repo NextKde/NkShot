@@ -32,7 +32,9 @@ Kos.LiquidDialog {
     width: Math.min(780, parent.width - 32)
     height: Math.min(wideLayout ? 480 : 580, parent.height - 32)
     anchors.centerIn: parent
-    sourceItem: parent
+    cornerRadius: 20
+    padding: 20
+    closePolicy: QQC.Popup.CloseOnEscape | QQC.Popup.CloseOnPressOutside
     focus: true
     header: null
     footer: null
@@ -72,8 +74,10 @@ Kos.LiquidDialog {
                     Layout.preferredWidth: root.wideLayout ? 400 : 320
                     Layout.preferredHeight: root.wideLayout ? 320 : 150
                     Layout.alignment: Qt.AlignTop
-                    radius: 14
+                    radius: 12
                     color: Kos.AppTheme.contentSecondaryBackground
+                    border.width: 1
+                    border.color: Kos.AppTheme.border
                     clip: true
                     Image {
                         id: previewImage
@@ -115,10 +119,18 @@ Kos.LiquidDialog {
                     text: i18nc("@label", "Frame")
                     color: Kos.AppTheme.paletteText
                 }
-                Kos.KosComboBox {
+                Kos.LiquidSelect {
                     objectName: "nkshotPresentationFrame"
                     Layout.fillWidth: true
-                    implicitHeight: 32
+                    implicitHeight: 28
+                    materialForm: true
+                    popupBorderWidth: 0
+                    appearanceMode: Kos.AppTheme.dark ? "dark" : "light"
+                    accentColor: Kos.AppTheme.accent
+                    focusRingColor: Kos.AppTheme.focusRing
+                    opacity: 1
+                    textColor: enabled ? Kos.AppTheme.paletteText : Kos.AppTheme.disabledText
+                    mutedTextColor: enabled ? Kos.AppTheme.mutedText : Kos.AppTheme.disabledText
                     model: [i18nc("@option", "None"), i18nc("@option", "macOS window"), i18nc("@option", "Browser"),
                         i18nc("@option", "Mac display"), "iPad", i18nc("@option", "Surface display"), i18nc("@option", "Vision Pro window")]
                     currentIndex: root.frameIndex

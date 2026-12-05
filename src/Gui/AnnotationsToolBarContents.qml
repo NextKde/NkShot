@@ -324,12 +324,13 @@ ButtonGrid {
         checked: selectedIndex >= 0
         text: selectedIndex >= 0 ? secondaryNames[selectedIndex] : i18nc("@action", "More tools")
         symbol: selectedIndex >= 0 ? secondaryIcons[selectedIndex] : "view-more-symbolic"
-        onClicked: extraToolsMenu.popup()
+        onClicked: extraToolsMenu.open()
         GlassMenu {
             id: extraToolsMenu
-            width: 220
+            anchorItem: moreToolsButton
+            preferredSide: "top"
+            width: 200
             objectName: "nkshotExtraToolsMenu"
-            y: -height - 8
             ExtraMenuItem {
                 objectName: "nkshotExtraPan"
                 visible: root.showNoneButton
@@ -340,13 +341,10 @@ ButtonGrid {
                 checked: root.toolType === AnnotationTool.NoTool
                 onTriggered: root.tool.type = AnnotationTool.NoTool
             }
-            QQC.MenuSeparator {
+            GlassMenuSeparator {
                 visible: root.showNoneButton
                 height: visible ? implicitHeight : 0
-                contentItem: Rectangle {
-                    implicitHeight: 1
-                    color: extraToolsMenu.visionHud ? Qt.rgba(1, 1, 1, 0.16) : Kos.AppTheme.border
-                }
+                visionHud: extraToolsMenu.visionHud
             }
             ExtraMenuItem {
                 objectName: "nkshotExtraHighlighter"

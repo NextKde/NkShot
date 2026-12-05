@@ -5,6 +5,7 @@
 
 import QtQuick
 import QtQuick.Controls as QQC
+import Kos.Ui as Kos
 import org.kde.kirigami as Kirigami
 import org.kde.spectacle.private
 import org.kde.kquickimageeditor
@@ -14,8 +15,13 @@ EmptyPage {
     id: root
 
     objectName: "nkshotScreenshotView"
-    readonly property real fitZoom: Math.min(flickable.width / Math.max(1, SpectacleCore.annotationDocument.canvasRect.width),
-                                             flickable.height / Math.max(1, SpectacleCore.annotationDocument.canvasRect.height))
+    property real stageTopInset: 0
+    property real stageBottomInset: 0
+    property real stageHorizontalInset: 0
+    readonly property real fitWidth: Math.max(1, flickable.width - stageHorizontalInset * 2)
+    readonly property real fitHeight: Math.max(1, flickable.height - stageTopInset - stageBottomInset)
+    readonly property real fitZoom: Math.min(fitWidth / Math.max(1, SpectacleCore.annotationDocument.canvasRect.width),
+                                             fitHeight / Math.max(1, SpectacleCore.annotationDocument.canvasRect.height))
     // Match the window fit: allow high-DPI captures to use their source pixels,
     // but do not magnify tiny images just to fill the minimum window size.
     readonly property real automaticZoom: Math.min(Math.max(1, SpectacleCore.annotationDocument.imageDpr), fitZoom)
@@ -183,11 +189,31 @@ EmptyPage {
             }
         }
 
+        Kos.LiquidOuterShadow {
+            z: -2
+            x: annotationEditor.x
+            y: annotationEditor.y
+            width: annotationEditor.width * annotationEditor.scale
+            height: annotationEditor.height * annotationEditor.scale
+            visible: annotationEditor.visible && width > 0 && height > 0
+            radius: 4
+            shadowOpacity: Kos.AppTheme.dark ? 0.45 : 0.16
+            softness: 14
+            spread: 22
+            offset: Qt.vector2d(0, 6)
+        }
+
         AnnotationEditor {
             id: annotationEditor
             objectName: "nkshotImageCanvas"
             x: dprRound((flickable.contentItem.width - SpectacleCore.annotationDocument.canvasRect.width * scale) / 2)
-            y: dprRound((flickable.contentItem.height - SpectacleCore.annotationDocument.canvasRect.height * scale) / 2)
+            y: {
+                const scaledH = SpectacleCore.annotationDocument.canvasRect.height * scale
+                if (scaledH <= root.fitHeight && flickable.contentItem.height <= flickable.height) {
+                    return dprRound(root.stageTopInset + (root.fitHeight - scaledH) / 2)
+                }
+                return dprRound((flickable.contentItem.height - scaledH) / 2)
+            }
             implicitWidth: SpectacleCore.annotationDocument.canvasRect.width
             implicitHeight: SpectacleCore.annotationDocument.canvasRect.height
             transformOrigin: Item.TopLeft
@@ -197,6 +223,18 @@ EmptyPage {
             editorDocument: SpectacleCore.annotationDocument
             Keys.forwardTo: cropTool
             Keys.priority: Keys.AfterItem
+        }
+
+        Rectangle {
+            z: 1
+            x: annotationEditor.x
+            y: annotationEditor.y
+            width: annotationEditor.width * annotationEditor.scale
+            height: annotationEditor.height * annotationEditor.scale
+            visible: annotationEditor.visible && width > 0 && height > 0
+            color: "transparent"
+            border.width: 1
+            border.color: Kos.AppTheme.dark ? Qt.rgba(1, 1, 1, 0.08) : Qt.rgba(0, 0, 0, 0.08)
         }
 
         CropTool {

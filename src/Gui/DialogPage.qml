@@ -42,10 +42,14 @@ EmptyPage {
             checkable: true
             checked: startupMenu.visible
             Accessible.role: Accessible.ButtonMenu
-            onClicked: startupMenu.popup(startupMore, 0, startupMore.height)
+            onClicked: startupMenu.open()
             GlassMenu {
                 id: startupMenu
                 objectName: "nkshotStartupMenu"
+                anchorItem: startupMore
+                preferredSide: "bottom"
+                alignRight: true
+                width: 220
                 GlassMenuItem {
                     objectName: "nkshotOpenMediaAction"
                     text: i18nc("@action", "Open…")
@@ -72,13 +76,6 @@ EmptyPage {
                     text: i18nc("@action", "Pick a color…")
                     icon.name: "color-picker"
                     onTriggered: contextWindow.openColorPicker()
-                }
-                QQC.MenuSeparator {}
-                GlassMenuItem {
-                    text: i18n("Help")
-                    icon.name: "help-contents"
-                    hasSubMenu: true
-                    onTriggered: Qt.callLater(function() { HelpMenu.popup(startupMore) })
                 }
             }
         }

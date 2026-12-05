@@ -12,7 +12,6 @@
 #include "SpectacleCore.h"
 #include "Geometry.h"
 #include "Gui/ExportMenu.h"
-#include "Gui/HelpMenu.h"
 #include "Gui/OptionsMenu.h"
 #include "Gui/WidgetWindowUtils.h"
 
@@ -463,9 +462,6 @@ void SpectacleWindow::keyReleaseEvent(QKeyEvent *event)
     } else if (event->matches(QKeySequence::New)) {
         event->accept();
         SpectacleCore::instance()->takeNewScreenshot();
-    } else if (event->matches(QKeySequence::HelpContents)) {
-        event->accept();
-        HelpMenu::instance()->showAppHelp();
     }
     m_pressedKeys = {};
 }

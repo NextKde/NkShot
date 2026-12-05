@@ -7,19 +7,24 @@
 #pragma once
 
 #include "Gui/SpectacleWindow.h"
-#include <QPalette>
-#include <QPointer>
+#include <QColor>
 #include <QImage>
 #include <QList>
+#include <QPalette>
+#include <QPointer>
 #include <QUrl>
 #include <functional>
 
 class ViewerWindowPrivate;
+class AmbientImageProvider;
 class VideoClipJob;
-class ImageCopyEditor;
+class VideoAnnotationWindow;
 class PresentationPreview;
+class ImageAdjustmentsPreview;
+class TextCoverSession;
 class RecentThumbnails;
 class QVideoSink;
+class QFileDialog;
 namespace NkShot { class LocalMediaLoader; }
 
 /**
@@ -38,10 +43,16 @@ class ViewerWindow : public SpectacleWindow
     Q_PROPERTY(bool resizingImage READ resizingImage NOTIFY resizingImageChanged)
     Q_PROPERTY(bool combiningImages READ combiningImages NOTIFY combiningImagesChanged)
     Q_PROPERTY(QObject *presentationPreview READ presentationPreviewObject CONSTANT)
+    Q_PROPERTY(QObject *adjustmentPreview READ adjustmentPreviewObject CONSTANT)
+    Q_PROPERTY(QObject *textCoverSession READ textCoverSessionObject CONSTANT)
+    Q_PROPERTY(bool jpegAvailable READ jpegAvailable CONSTANT)
+    Q_PROPERTY(bool webpAvailable READ webpAvailable CONSTANT)
     Q_PROPERTY(QObject *clipJob READ clipJobObject CONSTANT)
     Q_PROPERTY(QObject *recentThumbnails READ recentThumbnailsObject CONSTANT)
     Q_PROPERTY(QObject *recentMedia READ recentMediaObject CONSTANT)
     Q_PROPERTY(bool choosingClipOutput READ choosingClipOutput NOTIFY choosingClipOutputChanged)
+    Q_PROPERTY(bool hasAmbientColors READ hasAmbientColors NOTIFY ambientColorsChanged)
+    Q_PROPERTY(QUrl ambientImageSource READ ambientImageSource NOTIFY ambientColorsChanged)
 public:
     enum Mode {
         Dialog,
@@ -54,6 +65,7 @@ public:
     static UniquePointer makeUnique(Mode mode, QQmlEngine *engine, QWindow *parent = nullptr);
 
     static ViewerWindow *instance();
+    bool fitWindowToImage();
 
     Q_INVOKABLE void openMedia();
     Q_INVOKABLE void openRecentMedia(const QUrl &url);
@@ -83,6 +95,17 @@ public:
     Q_INVOKABLE bool beginPresentationPreview();
     Q_INVOKABLE void cancelPresentationPreview();
     Q_INVOKABLE bool createPresentationCopy();
+    QObject *adjustmentPreviewObject() const;
+    Q_INVOKABLE bool beginAdjustments();
+    Q_INVOKABLE void cancelAdjustments();
+    Q_INVOKABLE bool createAdjustedCopy();
+    QObject *textCoverSessionObject() const;
+    Q_INVOKABLE bool beginTextCover();
+    Q_INVOKABLE void cancelTextCover();
+    Q_INVOKABLE bool createCoveredCopy();
+    bool jpegAvailable() const;
+    bool webpAvailable() const;
+    Q_INVOKABLE bool exportImageAs(int format, int quality);
     bool resizingImage() const { return m_resizingImage; }
     Q_INVOKABLE void combineImages(bool stackWithoutOverlap = false, bool horizontal = false);
     bool combiningImages() const { return m_combiningImages; }
@@ -94,6 +117,11 @@ public:
     Q_INVOKABLE void clearVideoAnnotations();
     Q_INVOKABLE void chooseClipOutput(qint64 startMs, qint64 endMs);
     Q_INVOKABLE void cancelClipExport();
+    bool hasAmbientColors() const
+    {
+        return m_hasAmbientColors;
+    }
+    QUrl ambientImageSource() const;
 Q_SIGNALS:
     void openingMediaChanged();
     void choosingClipOutputChanged();
@@ -101,6 +129,7 @@ Q_SIGNALS:
     void scanningCodeChanged();
     void combiningImagesChanged();
     void resizingImageChanged();
+    void ambientColorsChanged();
 
 protected:
     bool event(QEvent *event) override;
@@ -115,7 +144,7 @@ private:
     void setMode(ViewerWindow::Mode mode);
     Q_SLOT void updateColor();
     Q_SLOT void updateMinimumSize();
-    bool fitWindowToImage();
+    void updateAmbientColors();
 
     void setBackgroundColorRole(QPalette::ColorRole role);
 
@@ -133,7 +162,7 @@ private:
     QPointer<QQuickWindow> m_frameInspector;
     VideoClipJob *m_clipJob = nullptr;
     QPointer<QObject> m_clipSaveDialog;
-    QPointer<ImageCopyEditor> m_videoAnnotationEditor;
+    QPointer<VideoAnnotationWindow> m_videoAnnotationEditor;
     quint64 m_annotationSession = 0;
     bool m_combiningImages = false;
     bool m_scanningCode = false;
@@ -142,7 +171,15 @@ private:
     bool m_resizingImage = false;
     RecentThumbnails *m_recentThumbnails = nullptr;
     PresentationPreview *m_presentationPreview = nullptr;
+    ImageAdjustmentsPreview *m_adjustmentPreview = nullptr;
+    TextCoverSession *m_textCoverSession = nullptr;
+    QPointer<QFileDialog> m_exportDialog;
     bool m_pixmapExists = false;
+    bool m_hasAmbientColors = false;
+    qint64 m_ambientCacheKey = 0;
+    AmbientImageProvider *m_ambientProvider = nullptr;
+    QString m_ambientProviderId;
+    quint64 m_ambientRevision = 0;
     QPalette::ColorRole m_backgroundColorRole;
     Qt::WindowStates m_oldWindowStates;
     const Mode m_mode;

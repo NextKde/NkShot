@@ -22,25 +22,16 @@ import org.kde.kquickimageeditor
 EmptyPage {
     id: root
     readonly property Kos.LiquidBackdrop contentBackdrop: editorBackdrop
-    component TaskMenu: GlassMenu {
-        property bool imageOnly: true
-        width: Math.min(260, root.width - 32)
-        palette: moreMenu.palette
-    }
-    component MenuSeparator: QQC.MenuSeparator {
-        padding: 6
-        contentItem: Rectangle { implicitHeight: 1; color: Kos.AppTheme.border }
-    }
     focus: true
     palette.windowText: Kos.AppTheme.paletteText
     palette.text: Kos.AppTheme.paletteText
     palette.buttonText: Kos.AppTheme.paletteText
-    palette.window: Kos.AppTheme.contentSecondaryBackground
+    palette.window: Kos.AppTheme.dark ? "#1C1C1E" : "#F2F2F5"
     palette.base: Kos.AppTheme.contentBackground
     palette.button: Kos.AppTheme.controlBackground
     palette.light: Kos.AppTheme.border
     palette.mid: Kos.AppTheme.border
-    background: Rectangle { color: Kos.AppTheme.contentSecondaryBackground }
+    background: Rectangle { color: Kos.AppTheme.dark ? "#1C1C1E" : "#F2F2F5" }
 
     readonly property var hostWindow: Window.window
 
@@ -53,15 +44,14 @@ EmptyPage {
         }
     }
 
-    // Keep the initial image fit independent of labels and floating controls.
+    // Keep the initial image fit framed with breathing room around the ambient stage and floating pills.
     readonly property real titleBarHeight: 52
     readonly property real canvasInset: 12
-    readonly property real imageHorizontalInset: canvasInset * 2
-    // The docked toolbar takes the top; the image reaches the bottom edge.
-    readonly property real imageVerticalInset: titleBarHeight
+    readonly property real imageHorizontalInset: 120
+    readonly property real imageVerticalInset: 120
     readonly property real minimumWidth: 480
     readonly property real minimumHeight: 320
-    readonly property real overlayInset: 20
+    readonly property real overlayInset: 16
     readonly property bool editingImage: contextWindow.annotating && !SpectacleCore.videoMode
     readonly property rect imageBounds: {
         const view = contentLoader.item
@@ -69,7 +59,7 @@ EmptyPage {
         const rect = view.visibleImageRect
         return Qt.rect(contentLoader.x + rect.x, contentLoader.y + rect.y, rect.width, rect.height)
     }
-    readonly property bool verticalTools: imageBounds.width < 400 && imageBounds.height > 440
+    readonly property bool verticalTools: height >= 350
     readonly property bool smallImage: {
         const canvas = SpectacleCore.annotationDocument.canvasRect
         const scale = Math.min(Math.max(1, SpectacleCore.annotationDocument.imageDpr),
@@ -90,30 +80,26 @@ EmptyPage {
         LayoutMirroring.enabled: false
     }
 
-    header: QQC.ToolBar {
-        id: header
+    Item {
+        id: floatingHeader
         objectName: "nkshotViewerTitleBar"
+        z: 2
+        anchors.top: parent.top
+        anchors.left: parent.left
+        anchors.right: parent.right
+        height: root.titleBarHeight
         readonly property bool captureBusy: SpectacleCore.videoPlatform.isRecording
             || SpectacleCore.videoPlatform.recordingState === VideoPlatform.Rendering
-        implicitHeight: root.titleBarHeight
-        height: implicitHeight
-        leftPadding: 12
-        rightPadding: 10.5
-        topPadding: 10
-        bottomPadding: 10
-        background: Rectangle {
-            id: headerBackgroundRect
-            color: Kos.AppTheme.contentSecondaryBackground
-        }
+
         Item {
             visible: false
             QQC.ToolButton { id: editActionHost; action: EditAction {} }
             QQC.ToolButton { id: copyActionHost; action: CopyImageAction {} }
             QQC.ToolButton { id: saveActionHost; action: SaveAction {} }
         }
-        // Keep input above the toolbar itself and below its interactive controls.
+
+        // Transparent titlebar drag region above canvas, below interactive glass islands.
         MouseArea {
-            parent: header
             anchors.fill: parent
             acceptedButtons: Qt.LeftButton
             onDoubleClicked: root.toggleMaximized()
@@ -127,42 +113,43 @@ EmptyPage {
                 }
             }
         }
-        contentItem: RowLayout {
+
+        RowLayout {
             z: 1
+            anchors.fill: parent
+            anchors.leftMargin: 16
+            anchors.rightMargin: 16
+            anchors.topMargin: 12
+            anchors.bottomMargin: 12
             spacing: 8
-            Kos.LiquidActionButtonGroup {
-                id: leftPrimaryGroup
-                materialForm: false
-                backdrop: headerBackdrop
-                icons: ["camera", "pencil"]
-                labels: [
-                    i18nc("@action", "New Screenshot"),
-                    editActionHost.action.checked ? i18nc("@action", "Hide editing tools") : i18nc("@action", "Show editing tools")
-                ]
-                objectNames: ["nkshotNewScreenshot", "nkshotToggleEditing"]
-                enabledActions: [!header.captureBusy, !header.captureBusy && editActionHost.action.enabled]
-                checkedActions: [false, editActionHost.action.checked]
-                menuActions: [true, false]
-                onTriggered: index => {
-                    if (index === 0) {
-                        ScreenshotModeMenu.popup(leftPrimaryGroup)
-                    } else {
-                        editActionHost.action.trigger()
-                    }
-                }
+
+            Kos.LiquidActionButton {
+                id: copyButton
+                objectName: "nkshotCopyImage"
+                toolbarAction: true
+                iconOnly: true
+                materialForm: !Settings.useLiquidMaterial
+                backdrop: editorBackdrop
+                iconName: "square_on_square"
+                enabled: !floatingHeader.captureBusy && copyActionHost.action.enabled
+                Accessible.name: copyActionHost.action.text
+                Kos.KosToolTip { target: copyButton; text: copyButton.Accessible.name }
+                onClicked: copyActionHost.action.trigger()
             }
+
             Kos.LiquidActionButtonGroup {
                 id: historyGroup
                 objectName: "nkshotHistoryControls"
                 visible: root.editingImage
-                materialForm: false
-                backdrop: headerBackdrop
+                materialForm: !Settings.useLiquidMaterial
+                backdrop: editorBackdrop
+                showDividers: false
                 icons: ["arrow_uturn_left", "arrow_uturn_right"]
                 labels: [i18nc("@action", "Undo"), i18nc("@action", "Redo")]
                 objectNames: ["nkshotUndo", "nkshotRedo"]
                 enabledActions: [
-                    !header.captureBusy && SpectacleCore.annotationDocument.undoStackDepth > 0,
-                    !header.captureBusy && SpectacleCore.annotationDocument.redoStackDepth > 0
+                    !floatingHeader.captureBusy && SpectacleCore.annotationDocument.undoStackDepth > 0,
+                    !floatingHeader.captureBusy && SpectacleCore.annotationDocument.redoStackDepth > 0
                 ]
                 onTriggered: index => {
                     if (index === 0) {
@@ -172,27 +159,9 @@ EmptyPage {
                     }
                 }
             }
+
             Item { Layout.fillWidth: true; Layout.minimumWidth: 8 }
-            ColumnLayout {
-                visible: root.width >= 960
-                Layout.maximumWidth: Math.max(0, root.width - 720)
-                spacing: 2
-                QQC.Label {
-                    Layout.alignment: Qt.AlignHCenter
-                    text: SpectacleCore.videoMode ? i18nc("@title", "Recording") : i18nc("@title", "Screenshot")
-                    font.weight: Font.DemiBold
-                    color: Kos.AppTheme.paletteText
-                }
-                QQC.Label {
-                    Layout.alignment: Qt.AlignHCenter
-                    visible: !SpectacleCore.videoMode
-                    text: Math.round(SpectacleCore.annotationDocument.canvasRect.width * SpectacleCore.annotationDocument.imageDpr) + " × "
-                        + Math.round(SpectacleCore.annotationDocument.canvasRect.height * SpectacleCore.annotationDocument.imageDpr)
-                    font.pixelSize: 10
-                    color: Kos.AppTheme.mutedText
-                }
-            }
-            Item { Layout.fillWidth: true; Layout.minimumWidth: 8 }
+
             Loader {
                 id: zoomLoader
                 objectName: "nkshotZoomControl"
@@ -200,29 +169,29 @@ EmptyPage {
                 active: visible
                 sourceComponent: zoomControlsComponent
             }
+
+            Item { Layout.fillWidth: true; Layout.minimumWidth: 8 }
+
             Kos.LiquidActionButtonGroup {
                 id: moreButton
                 objectName: "nkshotViewerActions"
-                materialForm: false
-                backdrop: headerBackdrop
-                icons: ["square_on_square", "arrow_down_doc", "ellipsis"]
+                materialForm: !Settings.useLiquidMaterial
+                backdrop: editorBackdrop
+                showDividers: false
+                icons: ["pencil", "ellipsis"]
                 labels: [
-                    copyActionHost.action.text,
-                    saveActionHost.action.text,
+                    editActionHost.action.checked ? i18nc("@action", "Hide editing tools") : i18nc("@action", "Show editing tools"),
                     i18nc("@action", "More")
                 ]
-                objectNames: ["nkshotCopyImage", "nkshotSaveImage", "nkshotViewerMore"]
+                objectNames: ["nkshotToggleEditing", "nkshotViewerMore"]
                 enabledActions: [
-                    !header.captureBusy && copyActionHost.action.enabled,
-                    !header.captureBusy && saveActionHost.action.enabled,
-                    !header.captureBusy
+                    !floatingHeader.captureBusy && editActionHost.action.enabled,
+                    !floatingHeader.captureBusy
                 ]
-                checkedActions: [false, false, moreMenu.visible]
+                checkedActions: [editActionHost.action.checked, moreMenu.visible || ocrLanguageMenu.visible]
                 onTriggered: index => {
                     if (index === 0) {
-                        copyActionHost.action.trigger()
-                    } else if (index === 1) {
-                        saveActionHost.action.trigger()
+                        editActionHost.action.trigger()
                     } else {
                         moreMenu.open()
                     }
@@ -233,37 +202,20 @@ EmptyPage {
                     anchorItem: moreButton
                     preferredSide: "bottom"
                     alignRight: true
-                    width: Math.min(248, root.width - 32)
-                    delegate: GlassMenuItem {
-                        objectName: subMenu ? "nkshotTask_" + subMenu.objectName : ""
-                        visible: !subMenu || !subMenu.imageOnly || !SpectacleCore.videoMode
-                        height: visible ? implicitHeight : 0
-                        icon.color: palette.buttonText
-                    }
-                    GlassMenuItem {
-                        objectName: "nkshotOpenMediaAction"
-                        text: i18nc("@action", "Open…")
-                        icon.name: "document-open"
-                        enabled: contextWindow.canOpenMedia
-                        onTriggered: contextWindow.openMedia()
-                    }
-                    GlassMenuItem {
-                        objectName: "nkshotRecentMediaAction"
-                        text: i18nc("@action", "Recent files…")
-                        icon.name: "document-open-recent"
-                        enabled: contextWindow.canOpenMedia
-                        onTriggered: recentPopup.open()
-                    }
-                    GlassMenuItem {
-                        objectName: "nkshotClipboardImageAction"
-                        text: i18nc("@action", "Edit clipboard image…")
-                        icon.name: "edit-paste"
-                        enabled: contextWindow.canOpenMedia
-                        onTriggered: contextWindow.editClipboardImage()
-                    }
+                    width: Math.min(276, root.width - 32)
                     GlassMenuItem {
                         action: SaveAsAction {}
                         icon.color: palette.buttonText
+                    }
+                    GlassMenuItem {
+                        objectName: "nkshotExportImageFormatAction"
+                        visible: !SpectacleCore.videoMode
+                        height: visible ? implicitHeight : 0
+                        text: i18nc("@action", "Export JPEG / WebP…")
+                        icon.name: "document-save-as"
+                        icon.color: palette.buttonText
+                        enabled: !contextWindow.resizingImage
+                        onTriggered: imageExportPopup.open()
                     }
                     GlassMenuItem {
                         visible: SpectacleCore.videoMode
@@ -271,16 +223,7 @@ EmptyPage {
                         action: CopyLocationAction {}
                         icon.color: palette.buttonText
                     }
-                    GlassMenuItem {
-                        visible: !SpectacleCore.videoMode
-                        height: visible ? implicitHeight : 0
-                        text: i18nc("@action", "Export")
-                        icon.name: "document-share"
-                        icon.color: palette.buttonText
-                        hasSubMenu: true
-                        onTriggered: Qt.callLater(function() { ExportMenu.popup(moreButton) })
-                    }
-                    MenuSeparator { visible: !SpectacleCore.videoMode; height: visible ? implicitHeight : 0 }
+                    GlassMenuSeparator { visible: !SpectacleCore.videoMode; height: visible ? implicitHeight : 0 }
                     GlassMenuItem {
                         objectName: "nkshotBeautifyImageAction"
                         visible: !SpectacleCore.videoMode
@@ -290,6 +233,26 @@ EmptyPage {
                         icon.color: palette.buttonText
                         enabled: !contextWindow.resizingImage
                         onTriggered: { if (contextWindow.beginPresentationPreview()) beautifyPopup.open() }
+                    }
+                    GlassMenuItem {
+                        objectName: "nkshotImageAdjustmentsAction"
+                        visible: !SpectacleCore.videoMode
+                        height: visible ? implicitHeight : 0
+                        text: contextWindow.resizingImage ? i18nc("@info", "Preparing copy…") : i18nc("@action", "Adjust light and color…")
+                        icon.name: "color-profile"
+                        icon.color: palette.buttonText
+                        enabled: !contextWindow.resizingImage
+                        onTriggered: { if (contextWindow.beginAdjustments()) adjustmentsPopup.open() }
+                    }
+                    GlassMenuItem {
+                        objectName: "nkshotTextCoverAction"
+                        visible: !SpectacleCore.videoMode
+                        height: visible ? implicitHeight : 0
+                        text: contextWindow.resizingImage ? i18nc("@info", "Preparing copy…") : i18nc("@action", "Find and cover text…")
+                        icon.name: "view-hidden"
+                        icon.color: palette.buttonText
+                        enabled: !contextWindow.resizingImage
+                        onTriggered: { if (contextWindow.beginTextCover()) textCoverPopup.open() }
                     }
                     GlassMenuItem {
                         objectName: "nkshotResizeImageAction"
@@ -311,50 +274,16 @@ EmptyPage {
                         enabled: !contextWindow.combiningImages
                         onTriggered: combinePopup.open()
                     }
-                    TaskMenu {
-                        id: ocrLanguageMenu
-                        objectName: "nkshotOcrLanguageMenu"
-                        title: i18nc("@action:menu", "Read from image")
+                    GlassMenuItem {
+                        objectName: "nkshotTask_nkshotOcrLanguageMenu"
+                        visible: !SpectacleCore.videoMode
+                        height: visible ? implicitHeight : 0
+                        text: i18nc("@action:menu", "Read from image")
                         icon.name: "document-scan"
-                        property var languages: SpectacleCore.ocrAvailable ? SpectacleCore.ocrAvailableLanguages() : ({})
-                        GlassMenuItem {
-                            action: OcrAction {}
-                            text: i18nc("@action", "Extract text")
-                            icon.color: palette.buttonText
-                        }
-                        MenuSeparator {}
-                        Instantiator {
-                            model: Object.keys(ocrLanguageMenu.languages).filter(function(code) { return code !== "osd" }).sort()
-                            delegate: GlassMenuItem {
-                                required property string modelData
-                                objectName: "nkshotOcrLanguage_" + modelData
-                                text: ocrLanguageMenu.languages[modelData]
-                                enabled: SpectacleCore.ocrStatus !== 1
-                                onTriggered: SpectacleCore.startOcrExtraction(modelData)
-                            }
-                            onObjectAdded: (index, object) => ocrLanguageMenu.insertItem(index + 2, object)
-                            onObjectRemoved: (index, object) => ocrLanguageMenu.removeItem(object)
-                        }
-                        MenuSeparator {}
-                        GlassMenuItem {
-                            objectName: "nkshotScanCodeAction"
-                            text: contextWindow.scanningCode ? i18nc("@info", "Reading code…") : i18nc("@action", "Read QR or barcode")
-                            icon.name: "view-barcode-qr"
-                            icon.color: palette.buttonText
-                            enabled: !contextWindow.scanningCode
-                            onTriggered: contextWindow.scanImageCode()
-                        }
-                        QQC.Label {
-                            visible: !SpectacleCore.ocrAvailable
-                            width: 228
-                            height: visible ? implicitHeight : 0
-                            padding: visible ? 10 : 0
-                            text: i18nc("@info", "Local OCR is unavailable. Check that Tesseract and its language data are installed.")
-                            wrapMode: Text.Wrap
-                            color: Kos.AppTheme.mutedText
-                        }
+                        icon.color: palette.buttonText
+                        hasSubMenu: true
+                        onTriggered: Qt.callLater(function() { ocrLanguageMenu.open() })
                     }
-                    MenuSeparator {}
                     GlassMenuItem {
                         objectName: "nkshotPinImageAction"
                         visible: !SpectacleCore.videoMode
@@ -364,57 +293,106 @@ EmptyPage {
                         icon.color: palette.buttonText
                         onTriggered: contextWindow.pinImage()
                     }
+                    GlassMenuSeparator {}
                     GlassMenuItem {
-                        objectName: "nkshotQuickNoteAction"
-                        text: i18nc("@action", "Quick note…")
-                        icon.name: "document-edit"
-                        icon.color: palette.buttonText
-                        onTriggered: contextWindow.openQuickNote()
+                        objectName: "nkshotOpenMediaAction"
+                        text: i18nc("@action", "Open…")
+                        icon.name: "document-open"
+                        enabled: contextWindow.canOpenMedia
+                        onTriggered: contextWindow.openMedia()
                     }
                     GlassMenuItem {
-                        objectName: "nkshotColorPickerAction"
-                        text: i18nc("@action", "Pick a color…")
-                        icon.name: "color-picker"
-                        icon.color: palette.buttonText
-                        onTriggered: contextWindow.openColorPicker()
+                        objectName: "nkshotRecentMediaAction"
+                        text: i18nc("@action", "Recent files…")
+                        icon.name: "document-open-recent"
+                        enabled: contextWindow.canOpenMedia
+                        onTriggered: recentPopup.open()
                     }
                     GlassMenuItem {
-                        objectName: "nkshotScrollPreviewEntry"
-                        visible: !SpectacleCore.videoMode
-                        height: visible ? implicitHeight : 0
-                        text: i18nc("@action", "Manual scrolling capture (preview)…")
-                        icon.name: "view-fullscreen"
-                        icon.color: palette.buttonText
-                        onTriggered: contextWindow.openScrollPreview()
+                        objectName: "nkshotClipboardImageAction"
+                        text: i18nc("@action", "Edit clipboard image…")
+                        icon.name: "edit-paste"
+                        enabled: contextWindow.canOpenMedia
+                        onTriggered: contextWindow.editClipboardImage()
                     }
-                    MenuSeparator {}
+                    GlassMenuSeparator {}
                     GlassMenuItem {
-                        enabled: SpectacleCore.videoPlatform.supportedRecordingModes !== VideoPlatform.NoRecordingModes
-                        text: i18nc("@action", "New Recording")
-                        icon.name: "media-record"
-                        icon.color: palette.buttonText
-                        hasSubMenu: true
-                        onTriggered: Qt.callLater(function() { RecordingModeMenu.popup(moreButton) })
-                    }
-                    GlassMenuItem {
-                        text: i18nc("@action", "Options")
+                        objectName: "nkshotSettingsAction"
+                        text: i18nc("@action", "Configure NkShot…")
                         icon.name: "configure"
                         icon.color: palette.buttonText
-                        hasSubMenu: true
-                        onTriggered: Qt.callLater(function() { OptionsMenu.popup(moreButton) })
+                        onTriggered: contextWindow.showPreferencesDialog()
+                    }
+                }
+                GlassMenu {
+                    id: ocrLanguageMenu
+                    objectName: "nkshotOcrLanguageMenu"
+                    anchorItem: moreButton
+                    preferredSide: "bottom"
+                    alignRight: true
+                    width: 240
+                    property var languages: SpectacleCore.ocrAvailable ? SpectacleCore.ocrAvailableLanguages() : ({})
+                    GlassMenuItem {
+                        action: OcrAction {}
+                        text: i18nc("@action", "Extract text")
+                        icon.color: palette.buttonText
+                    }
+                    GlassMenuSeparator {}
+                    Instantiator {
+                        model: Object.keys(ocrLanguageMenu.languages).filter(function(code) { return code !== "osd" }).sort()
+                        delegate: GlassMenuItem {
+                            required property string modelData
+                            objectName: "nkshotOcrLanguage_" + modelData
+                            text: ocrLanguageMenu.languages[modelData]
+                            enabled: SpectacleCore.ocrStatus !== 1
+                            onTriggered: SpectacleCore.startOcrExtraction(modelData)
+                        }
+                        onObjectAdded: (index, object) => ocrLanguageMenu.insertItem(index + 2, object)
+                        onObjectRemoved: (index, object) => ocrLanguageMenu.removeItem(object)
+                    }
+                    GlassMenuSeparator {}
+                    GlassMenuItem {
+                        objectName: "nkshotScanCodeAction"
+                        text: contextWindow.scanningCode ? i18nc("@info", "Reading code…") : i18nc("@action", "Read QR or barcode")
+                        icon.name: "view-barcode-qr"
+                        icon.color: palette.buttonText
+                        enabled: !contextWindow.scanningCode
+                        onTriggered: contextWindow.scanImageCode()
+                    }
+                    QQC.Label {
+                        visible: !SpectacleCore.ocrAvailable
+                        width: 224
+                        height: visible ? implicitHeight : 0
+                        padding: visible ? 10 : 0
+                        text: i18nc("@info", "Local OCR is unavailable. Check that Tesseract and its language data are installed.")
+                        wrapMode: Text.Wrap
+                        color: Kos.AppTheme.mutedText
                     }
                 }
             }
-            QQC.ToolSeparator { Layout.preferredHeight: 18 }
+            Kos.LiquidActionButton {
+                id: saveButton
+                objectName: "nkshotSaveImage"
+                toolbarAction: true
+                iconOnly: true
+                highlighted: true
+                materialForm: true
+                iconName: "checkmark"
+                enabled: !floatingHeader.captureBusy && saveActionHost.action.enabled
+                Accessible.name: saveActionHost.action.text
+                Kos.KosToolTip { target: saveButton; text: saveButton.Accessible.name }
+                onClicked: saveActionHost.action.trigger()
+            }
             ViewerWindowControls {
                 id: windowControls
                 targetWindow: root.hostWindow
                 actions: ["maximize", "minimize", "close"]
                 maximizeMode: true
-                circleSize: 14
-                buttonWidth: 22
+                circleSize: 13
+                buttonWidth: 20
                 buttonHeight: 22
                 spacing: 6
+                Layout.leftMargin: 4
                 Layout.alignment: Qt.AlignVCenter
                 LayoutMirroring.enabled: false
             }
@@ -428,33 +406,65 @@ EmptyPage {
 
     InlineMessageList {
         id: inlineMessageList
-        // Notifications overlay the workbench without changing image zoom/geometry.
+        // Notifications overlay the workbench below the floating top islands.
         anchors.right: parent.right
         anchors.top: parent.top
-        anchors.margins: 16
+        anchors.topMargin: floatingHeader.height + 8
+        anchors.rightMargin: 16
         width: Math.min(520, parent.width - 32)
         maximumHeight: Math.max(80, parent.height * 0.4)
         z: 3
+    }
+
+    // Auto-floating context pill for active tool stroke/fill/font/width options.
+    Item {
+        id: inlinePropertiesPill
+        objectName: "nkshotInlinePropertiesPill"
+        z: 2
+        visible: root.editingImage && propertyContents.options !== AnnotationTool.NoOptions
+        readonly property real horizontalPadding: 10
+        readonly property real verticalPadding: 4
+        width: Math.min(root.width - 24, propertyContents.implicitWidth + horizontalPadding * 2)
+        height: propertyContents.implicitHeight + verticalPadding * 2
+        x: root.boundedPosition((parent.width - width) / 2, width, parent.width)
+        y: root.verticalTools
+            ? Math.max(floatingHeader.height + 8, parent.height - height - root.overlayInset)
+            : Math.max(floatingHeader.height + 8, annotationsToolBar.y - height - 8)
+        onVisibleChanged: if (!visible) propertyContents.flushPendingChanges()
+
+        Kos.LiquidPanelSurface {
+            anchors.fill: parent
+            backdrop: editorBackdrop
+            cornerRadius: height / 2
+            reduceTransparency: !Settings.useLiquidMaterial || Kos.AppTheme.reduceTransparency
+            darkAppearance: Kos.AppTheme.dark
+            shadowEnabled: false
+        }
+
+        AnnotationOptionsToolBarContents {
+            id: propertyContents
+            editorDocument: SpectacleCore.annotationDocument
+            anchors.centerIn: parent
+            width: Math.min(implicitWidth, parent.width - inlinePropertiesPill.horizontalPadding * 2)
+            verticalLayout: false
+            displayMode: QQC.AbstractButton.IconOnly
+        }
     }
 
     Kos.LiquidActionButtonGroup {
         id: annotationsToolBar
         objectName: "nkshotFloatingTools"
         z: 2
-        materialForm: false
+        materialForm: !Settings.useLiquidMaterial
         vertical: root.verticalTools
-        buttonSize: 36
-        iconSize: 19
+        showDividers: false
         backdrop: editorBackdrop
-        x: root.boundedPosition(root.verticalTools
-            ? root.imageBounds.x >= width + root.overlayInset * 2
-                ? root.imageBounds.x - width - root.overlayInset
-                : root.imageBounds.x + root.overlayInset
-            : root.imageBounds.x + (root.imageBounds.width - width) / 2, width, parent.width)
-        y: root.boundedPosition(root.verticalTools
-            ? root.imageBounds.y + (root.imageBounds.height - height) / 2
-            : root.smallImage ? parent.height - height - root.canvasInset
-            : root.imageBounds.y + root.imageBounds.height - height - root.overlayInset, height, parent.height)
+        x: root.verticalTools
+            ? root.overlayInset
+            : root.boundedPosition((parent.width - width) / 2, width, parent.width)
+        y: root.verticalTools
+            ? root.boundedPosition((parent.height - height) / 2, height, parent.height)
+            : Math.max(floatingHeader.height + 8, parent.height - height - root.overlayInset)
         visible: root.editingImage
 
         readonly property int activeToolType: SpectacleCore.annotationDocument.tool.type
@@ -468,7 +478,7 @@ EmptyPage {
                 ? AnnotationTool.NoTool : type
         }
 
-        icons: ["cursor_rays", "scribble", "arrow_up_right", "rectangle", "textformat", "drop", "square_grid_2x2", "crop", "ellipsis", "gear"]
+        icons: ["cursor_rays", "scribble", "arrow_up_right", "rectangle", "textformat", "drop", "square_grid_2x2", "crop", "ellipsis"]
         labels: [
             i18nc("@action:intoolbar", "Select"),
             i18nc("@action:intoolbar freehand tool", "Freehand"),
@@ -478,19 +488,17 @@ EmptyPage {
             i18nc("@action:intoolbar blur tool", "Blur"),
             i18nc("@action:intoolbar pixelate tool", "Pixelate"),
             i18nc("@action:intoolbar crop tool", "Crop"),
-            i18nc("@action", "More tools"),
-            i18nc("@action", "Tool properties")
+            i18nc("@action", "More tools")
         ]
         objectNames: [
             "nkshotToolSelect", "nkshotToolFreehand", "nkshotToolArrow", "nkshotToolRectangle",
             "nkshotToolText", "nkshotToolBlur", "nkshotToolPixelate", "nkshotToolCrop",
-            "nkshotMoreToolsButton", "nkshotToolProperties"
+            "nkshotMoreToolsButton"
         ]
         enabledActions: [
             true, true, true, true, true, true, true,
             SpectacleCore.annotationDocument.canvasRect.width > 0,
-            true,
-            propertyContents.options !== AnnotationTool.NoOptions
+            true
         ]
         checkedActions: [
             activeToolType === AnnotationTool.SelectTool,
@@ -501,8 +509,7 @@ EmptyPage {
             activeToolType === AnnotationTool.BlurTool,
             activeToolType === AnnotationTool.PixelateTool,
             activeToolType === AnnotationTool.CropTool,
-            extraToolsMenu.visible || extraToolSelected,
-            propertiesPopup.visible
+            extraToolsMenu.visible || extraToolSelected
         ]
         onTriggered: index => {
             const tools = [
@@ -519,8 +526,6 @@ EmptyPage {
                 selectTool(tools[index])
             } else if (index === 8) {
                 extraToolsMenu.open()
-            } else if (index === 9) {
-                propertiesPopup.open()
             }
         }
 
@@ -528,8 +533,8 @@ EmptyPage {
             id: extraToolsMenu
             objectName: "nkshotExtraToolsMenu"
             anchorItem: annotationsToolBar
-            preferredSide: root.verticalTools ? "bottom" : "top"
-            alignRight: true
+            preferredSide: root.verticalTools ? "right" : "top"
+            alignRight: !root.verticalTools
             width: 220
             GlassMenuItem {
                 objectName: "nkshotExtraPan"
@@ -539,7 +544,7 @@ EmptyPage {
                 checked: annotationsToolBar.activeToolType === AnnotationTool.NoTool
                 onTriggered: SpectacleCore.annotationDocument.tool.type = AnnotationTool.NoTool
             }
-            MenuSeparator {}
+            GlassMenuSeparator {}
             GlassMenuItem {
                 objectName: "nkshotExtraHighlighter"
                 text: i18nc("@action", "Highlighter")
@@ -573,88 +578,53 @@ EmptyPage {
                 onTriggered: SpectacleCore.annotationDocument.tool.type = AnnotationTool.NumberTool
             }
         }
-
-        Kos.LiquidContentPopover {
-            id: propertiesPopup
-            palette.windowText: Kos.AppTheme.paletteText
-            palette.text: Kos.AppTheme.paletteText
-            palette.buttonText: Kos.AppTheme.paletteText
-            palette.base: Kos.AppTheme.contentBackground
-            palette.button: Kos.AppTheme.controlBackground
-            palette.light: Kos.AppTheme.border
-            palette.mid: Kos.AppTheme.border
-            objectName: "nkshotPropertiesPopup"
-            anchorItem: annotationsToolBar
-            sourceItem: workbenchScene
-            preferredSide: root.verticalTools ? "right" : "top"
-            arrowEnabled: false
-            cornerRadius: 16
-            padding: 14
-            header: null
-            footer: null
-            width: Math.min(root.availableWidth - 24,
-                Math.max(propertiesHeading.implicitWidth, propertyContents.implicitWidth) + leftPadding + rightPadding)
-            height: Math.min(root.contentItem.height - 24,
-                propertiesHeading.implicitHeight + propertiesLayout.spacing + propertyContents.implicitHeight + topPadding + bottomPadding)
-            onClosed: propertyContents.flushPendingChanges()
-            contentItem: ColumnLayout {
-                id: propertiesLayout
-                spacing: 12
-                RowLayout {
-                    id: propertiesHeading
-                    Layout.fillWidth: true
-                    QQC.Label {
-                        Layout.fillWidth: true
-                        text: i18nc("@title", "Appearance")
-                        font.weight: Font.DemiBold
-                        color: Kos.AppTheme.paletteText
-                    }
-                    Kos.LiquidActionButton {
-                        objectName: "nkshotCloseProperties"
-                        materialForm: true
-                        iconOnly: true
-                        iconName: "xmark"
-                        iconSize: 14
-                        implicitHeight: 24
-                        cornerRadius: 6
-                        Accessible.name: i18nc("@action", "Close tool properties")
-                        onClicked: propertiesPopup.close()
-                    }
-                }
-                QQC.ScrollView {
-                    Layout.fillWidth: true
-                    Layout.fillHeight: true
-                    clip: true
-                    AnnotationOptionsToolBarContents {
-                        editorDocument: SpectacleCore.annotationDocument
-                        id: propertyContents
-                        verticalLayout: true
-                    }
-                }
-            }
-        }
     }
 
-    // Only the ordinary workbench and image are sampled. Floating controls are
-    // siblings, so neither the dock nor its glass can feed back into the texture.
+    // Edge-to-edge workbench scene sampled by ALL floating liquid glass surfaces.
     Item {
         id: workbenchScene
         objectName: "nkshotWorkbenchScene"
         anchors.fill: parent
-        Rectangle { anchors.fill: parent; color: Kos.AppTheme.contentSecondaryBackground }
+        Rectangle {
+            anchors.fill: parent
+            color: Kos.AppTheme.dark ? "#1C1C1E" : "#F2F2F5"
+        }
+        Image {
+            id: ambientBackdropImage
+            anchors.fill: parent
+            source: contextWindow.ambientImageSource
+            fillMode: Image.Stretch
+            smooth: true
+            cache: false
+            asynchronous: false
+            visible: Settings.useLiquidMaterial && !Kos.AppTheme.reduceTransparency
+                && !SpectacleCore.videoMode && contextWindow.hasAmbientColors
+            layer.enabled: visible && GraphicsInfo.api !== GraphicsInfo.Software
+            layer.effect: MultiEffect {
+                blurEnabled: true
+                blur: 1.0
+                blurMax: 64
+                autoPaddingEnabled: false
+            }
+        }
+        Rectangle {
+            anchors.fill: parent
+            visible: ambientBackdropImage.visible
+            gradient: Gradient {
+                GradientStop {
+                    position: 0.0
+                    color: Kos.AppTheme.dark ? Qt.rgba(0.08, 0.08, 0.11, 0.50) : Qt.rgba(0.98, 0.98, 0.99, 0.40)
+                }
+                GradientStop {
+                    position: 1.0
+                    color: Kos.AppTheme.dark ? Qt.rgba(0.05, 0.05, 0.07, 0.62) : Qt.rgba(0.95, 0.95, 0.97, 0.50)
+                }
+            }
+        }
         Loader {
             id: contentLoader
             objectName: "nkshotWorkbench"
             anchors.fill: parent
-            // The image starts below the docked toolbar and reaches the window
-            // bottom edge; only the dock overlays it, for tiny images.
-            anchors.leftMargin: root.canvasInset
-            anchors.rightMargin: root.canvasInset
-            anchors.topMargin: 0
-            // Tiny images need a real gap above the dock instead of an overlay.
-            // Keep it stable when tools are hidden so the image does not jump.
-            anchors.bottomMargin: !SpectacleCore.videoMode && root.smallImage
-                ? root.canvasInset + annotationsToolBar.height + root.overlayInset : 0
             sourceComponent: SpectacleCore.videoMode ? recordingViewComponent : screenshotViewComponent
             Component {
                 id: recordingViewComponent
@@ -662,18 +632,13 @@ EmptyPage {
             }
             Component {
                 id: screenshotViewComponent
-                ScreenshotView {}
+                ScreenshotView {
+                    stageTopInset: floatingHeader.height + 8
+                    stageBottomInset: 60
+                    stageHorizontalInset: 60
+                }
             }
         }
-    }
-    Kos.LiquidBackdrop {
-        id: headerBackdrop
-        sourceItem: headerBackgroundRect
-        registerAsDefault: false
-        active: Settings.useLiquidMaterial && !Kos.AppTheme.reduceTransparency
-            && GraphicsInfo.api !== GraphicsInfo.Software
-        blur: 0.25
-        maximumTextureSize: 1024
     }
     Kos.LiquidBackdrop {
         id: editorBackdrop
@@ -689,125 +654,115 @@ EmptyPage {
     Component {
         id: zoomControlsComponent
         Kos.LiquidActionButton {
-                    id: zoomButton
-                    objectName: "nkshotZoomMenu"
-                    materialForm: false
-                    toolbarAction: true
-                    backdrop: headerBackdrop
-                    hasMenu: true
-                    implicitWidth: Math.max(66, contentItem.implicitWidth + leftPadding + rightPadding)
-                    enabled: !header.captureBusy
-                    text: Math.round(contentLoader.item.currentZoom * 100) + "%"
-                    Accessible.name: i18nc("@action", "Image zoom")
-                    Accessible.role: Accessible.ButtonMenu
-                    onClicked: zoomPopup.open()
-                    Kos.LiquidContentPopover {
-                        id: zoomPopup
-                        objectName: "nkshotZoomPopup"
-                        anchorItem: zoomButton
-                        sourceItem: workbenchScene
-                        preferredSide: "bottom"
-                        arrowEnabled: true
-                        cornerRadius: 16
-                        padding: 14
-                        header: null
-                        footer: null
-                        width: Math.min(228, root.availableWidth - 24)
-                        contentItem: ColumnLayout {
-                            spacing: 8
-                            RowLayout {
-                                Layout.fillWidth: true
-                                Kos.LiquidActionButton {
-                                    objectName: "nkshotCompactZoomOut"
-                                    materialForm: true
-                                    iconOnly: true
-                                    iconName: "minus"
-                                    implicitHeight: 28
-                                    enabled: contentLoader.item.currentZoom > contentLoader.item.minZoom
-                                    Accessible.name: i18nc("@action", "Zoom out")
-                                    onClicked: contentLoader.item.zoomOut()
-                                }
-                                QQC.Label {
-                                    Layout.fillWidth: true
-                                    horizontalAlignment: Text.AlignHCenter
-                                    text: zoomButton.text
-                                    color: Kos.AppTheme.paletteText
-                                }
-                                Kos.LiquidActionButton {
-                                    objectName: "nkshotCompactZoomIn"
-                                    materialForm: true
-                                    iconOnly: true
-                                    iconName: "plus"
-                                    implicitHeight: 28
-                                    enabled: contentLoader.item.currentZoom < contentLoader.item.maxZoom
-                                    Accessible.name: i18nc("@action", "Zoom in")
-                                    onClicked: contentLoader.item.zoomIn()
-                                }
-                            }
-                            Kos.LiquidActionButton {
-                                objectName: "nkshotFitImage"
-                                materialForm: true
-                                implicitHeight: 28
-                                text: i18nc("@action", "Fit to view")
-                                Layout.fillWidth: true
-                                onClicked: { contentLoader.item.fitToView(); zoomPopup.close() }
-                            }
-                            Kos.LiquidActionButton {
-                                materialForm: true
-                                implicitHeight: 28
-                                text: i18nc("@action", "Actual size")
-                                Layout.fillWidth: true
-                                onClicked: { contentLoader.item.zoomToPercent(1); zoomPopup.close() }
-                            }
-                            RowLayout {
-                                Layout.fillWidth: true
-                                spacing: 6
-                                Kos.LiquidTextField {
-                                    id: zoomEditor
-                                    objectName: "nkshotZoomInput"
-                                    Layout.fillWidth: true
-                                    implicitHeight: QmlUtils.toolbarButtonHeight
-                                    specificationForm: true
-                                    horizontalAlignment: TextInput.AlignHCenter
-                                    inputMethodHints: Qt.ImhDigitsOnly
-                                    readonly property var numberLocale: Qt.locale()
-                                    validator: IntValidator {
-                                        bottom: Math.ceil(contentLoader.item.minZoom * 100)
-                                        top: Math.floor(contentLoader.item.maxZoom * 100)
-                                        locale: zoomEditor.numberLocale.name
-                                    }
-                                    Binding on text {
-                                        when: !zoomEditor.activeFocus
-                                        value: Number(Math.round(contentLoader.item.currentZoom * 100)).toLocaleString(zoomEditor.numberLocale, 'f', 0)
-                                    }
-                                    onEditingFinished: {
-                                        if (acceptableInput)
-                                            contentLoader.item.zoomToPercent(Number.fromLocaleString(numberLocale, text) / 100)
-                                        text = Number(Math.round(contentLoader.item.currentZoom * 100)).toLocaleString(numberLocale, 'f', 0)
-                                    }
-                                    Accessible.name: i18nc("@label", "Custom zoom percentage")
-                                }
-                                QQC.Label { text: zoomEditor.numberLocale.percent; color: Kos.AppTheme.mutedText }
-                            }
-                        }
-                    }
+            id: zoomButton
+            objectName: "nkshotZoomMenu"
+            readonly property bool popupVisible: zoomMenu.visible
+            materialForm: !Settings.useLiquidMaterial
+            toolbarAction: true
+            backdrop: editorBackdrop
+            hasMenu: true
+            enabled: !floatingHeader.captureBusy
+            text: Math.round(contentLoader.item.currentZoom * 100) + "%"
+            Accessible.name: i18nc("@action", "Image zoom") + " ("
+                + Math.round(SpectacleCore.annotationDocument.canvasRect.width * SpectacleCore.annotationDocument.imageDpr) + " × "
+                + Math.round(SpectacleCore.annotationDocument.canvasRect.height * SpectacleCore.annotationDocument.imageDpr) + ")"
+            Accessible.role: Accessible.ButtonMenu
+            Kos.KosToolTip { target: zoomButton; text: zoomButton.Accessible.name }
+            onClicked: zoomMenu.open()
+            GlassMenu {
+                id: zoomMenu
+                objectName: "nkshotZoomPopup"
+                anchorItem: zoomButton
+                preferredSide: "bottom"
+                alignRight: false
+                width: 176
+                GlassMenuItem {
+                    objectName: "nkshotFitImage"
+                    text: i18nc("@action", "Fit to view")
+                    onTriggered: contentLoader.item.fitToView()
+                }
+                GlassMenuItem {
+                    text: "50%"
+                    onTriggered: contentLoader.item.zoomToPercent(0.5)
+                }
+                GlassMenuItem {
+                    text: "100%"
+                    onTriggered: contentLoader.item.zoomToPercent(1.0)
+                }
+                GlassMenuItem {
+                    text: "200%"
+                    onTriggered: contentLoader.item.zoomToPercent(2.0)
+                }
+                GlassMenuSeparator {}
+                GlassMenuItem {
+                    objectName: "nkshotCompactZoomIn"
+                    text: i18nc("@action", "Zoom in")
+                    icon.name: "zoom-in"
+                    enabled: contentLoader.item.currentZoom < contentLoader.item.maxZoom
+                    onTriggered: contentLoader.item.zoomIn()
+                }
+                GlassMenuItem {
+                    objectName: "nkshotCompactZoomOut"
+                    text: i18nc("@action", "Zoom out")
+                    icon.name: "zoom-out"
+                    enabled: contentLoader.item.currentZoom > contentLoader.item.minZoom
+                    onTriggered: contentLoader.item.zoomOut()
+                }
+            }
         }
     }
 
     BeautifyImagePopup {
         id: beautifyPopup
+        sourceItem: workbenchScene
+        reduceTransparency: !Settings.useLiquidMaterial || Kos.AppTheme.reduceTransparency
         previewModel: contextWindow.presentationPreview
     }
 
     ImageCombinePopup {
         id: combinePopup
+        sourceItem: workbenchScene
+        reduceTransparency: !Settings.useLiquidMaterial || Kos.AppTheme.reduceTransparency
         busy: contextWindow.combiningImages
         onChooseImages: (keepAllPixels, horizontal) => contextWindow.combineImages(keepAllPixels, horizontal)
     }
 
     ResizeImagePopup {
         id: resizePopup
+        sourceItem: workbenchScene
+        reduceTransparency: !Settings.useLiquidMaterial || Kos.AppTheme.reduceTransparency
         onCreateCopy: (pixelWidth, quarterTurns, mirror) => contextWindow.resizeImageCopy(pixelWidth, quarterTurns, mirror)
+    }
+
+    ImageAdjustmentsPopup {
+        id: adjustmentsPopup
+        sourceItem: workbenchScene
+        reduceTransparency: !Settings.useLiquidMaterial || Kos.AppTheme.reduceTransparency
+        previewModel: contextWindow.adjustmentPreview
+        onAccepted: { if (contextWindow.createAdjustedCopy()) close() }
+        onCancelled: close()
+        onClosed: contextWindow.cancelAdjustments()
+    }
+
+    TextCoverPopup {
+        id: textCoverPopup
+        sourceItem: workbenchScene
+        reduceTransparency: !Settings.useLiquidMaterial || Kos.AppTheme.reduceTransparency
+        session: contextWindow.textCoverSession
+        onAccepted: { if (contextWindow.createCoveredCopy()) { submitted = true; close() } }
+        onCancelled: close()
+        onClosed: contextWindow.cancelTextCover()
+    }
+
+    ImageExportPopup {
+        id: imageExportPopup
+        sourceItem: workbenchScene
+        reduceTransparency: !Settings.useLiquidMaterial || Kos.AppTheme.reduceTransparency
+        jpegAvailable: contextWindow.jpegAvailable
+        webpAvailable: contextWindow.webpAvailable
+        exportCallback: function(format, quality) {
+            return contextWindow.exportImageAs(format, quality)
+        }
     }
 
     Shortcut {
@@ -827,15 +782,21 @@ EmptyPage {
         onActivated: contextWindow.showPreferencesDialog()
     }
 
-    RecentMediaPopup { id: recentPopup; parent: QQC.Overlay.overlay; sceneSource: root }
+    RecentMediaPopup {
+        id: recentPopup
+        parent: QQC.Overlay.overlay
+        sceneSource: workbenchScene
+        reduceTransparency: !Settings.useLiquidMaterial || Kos.AppTheme.reduceTransparency
+    }
 
     MediaDropTarget {
         id: mediaDrop
         anchors.fill: parent
         z: 100
-        enabled: contextWindow.canDropMedia && !moreMenu.visible && !propertiesPopup.visible
+        enabled: contextWindow.canDropMedia && !moreMenu.visible && !ocrLanguageMenu.visible && !(zoomLoader.item && zoomLoader.item.popupVisible)
             && !beautifyPopup.visible && !resizePopup.visible
             && !combinePopup.visible && !recentPopup.visible
+            && !adjustmentsPopup.visible && !textCoverPopup.visible && !imageExportPopup.visible
         canAcceptCallback: urls => contextWindow.canAcceptMediaDrop(urls)
         openCallback: urls => contextWindow.openDroppedMedia(urls)
         Connections {

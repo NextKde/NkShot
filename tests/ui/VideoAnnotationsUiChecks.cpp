@@ -1,15 +1,15 @@
 // SPDX-License-Identifier: GPL-3.0-only
 #include "VideoAnnotationsUiChecks.h"
+#include "Gui/VideoAnnotationWindow.h"
 #include "Gui/ViewerWindow.h"
-#include "Gui/ImageCopyEditor.h"
 #include "Media/VideoClipJob.h"
 #include "SpectacleCore.h"
 #include <KQuickImageEditor/AnnotationTool>
 #include <QApplication>
 #include <QClipboard>
 #include <QQuickItem>
-#include <QWheelEvent>
 #include <QSignalSpy>
+#include <QWheelEvent>
 #include <QtTest/QTest>
 
 namespace {
@@ -78,10 +78,19 @@ QString runVideoAnnotationsUiChecks(ViewerWindow *viewer,QVideoSink *sink,const 
     const auto core=SpectacleCore::instance();const auto source=core->currentVideo();auto job=viewer->clipJob();
     const auto original=core->annotationDocument()->renderToImage();const auto depth=core->annotationDocument()->undoStackDepth();
     if(!job->annotationAvailable()||job->hasAnnotationOverlay()||!detailAction(viewer,QStringLiteral("nkshotClipAnnotations"))){ viewer->grabWindow().save(evidence+QStringLiteral(".annotation-failed.png")); return QStringLiteral("Annotation menu unavailable"); }
-    QPointer<ImageCopyEditor> editor;
-    if(!QTest::qWaitFor([&]{for(auto window:QGuiApplication::allWindows())if(window->objectName()==QStringLiteral("nkshotVideoAnnotationEditor"))editor=qobject_cast<ImageCopyEditor *>(window);return editor&&editor->isVisible()&&editor->status()==QQuickView::Ready;},2000))return QStringLiteral("Video editor did not open");
+    QPointer<VideoAnnotationWindow> editor;
+    if (!QTest::qWaitFor(
+            [&] {
+                for (auto window : QGuiApplication::allWindows())
+                    if (window->objectName() == QStringLiteral("nkshotVideoAnnotationEditor"))
+                        editor = qobject_cast<VideoAnnotationWindow *>(window);
+                return editor && editor->isVisible() && editor->status() == QQuickView::Ready;
+            },
+            2000))
+        return QStringLiteral("Video editor did not open");
     editor->resize(qEnvironmentVariableIsSet("NKSHOT_TEST_COMPACT")?QSize(420,520):QSize(900,640));QTest::qWait(150);
-    if(!editor->annotationMode()||editor->document()==core->annotationDocument()||viewer->editVideoAnnotations(sink,source)!=editor)return QStringLiteral("Video editor ownership/session mismatch");
+    if (editor->document() == core->annotationDocument() || viewer->editVideoAnnotations(sink, source) != editor)
+        return QStringLiteral("Video editor ownership/session mismatch");
     if(viewer->editVideoAnnotations(nullptr,source)||viewer->editVideoAnnotations(sink,QUrl::fromLocalFile(QStringLiteral("/retired.mp4"))))return QStringLiteral("Retired video editor accepted");
     for(const auto name:{"nkshotCopyEditorCopy","nkshotCopyEditorSave","nkshotCropTool","nkshotPixelateTool"}){
         auto item=find(editor->contentItem(),QString::fromLatin1(name));if(item&&item->isVisible())return QStringLiteral("Unsafe image action visible in video editor");
@@ -110,20 +119,25 @@ QString runVideoAnnotationsUiChecks(ViewerWindow *viewer,QVideoSink *sink,const 
     if(!click(editor,QStringLiteral("nkshotRedo")))return QStringLiteral("Annotation redo unavailable");
     editor->close();
     if(!QTest::qWaitFor([&]{return editor&&!editor->isVisible()&&job->hasAnnotationOverlay();},1000)||job->annotationOverlay()!=overlay||job->annotationRevision()<=revision)return QStringLiteral("Window close did not commit/reuse annotations");
-    viewer->editVideoAnnotations(sink,source);QTest::qWait(100);QSignalSpy commits(editor,&ImageCopyEditor::annotationsCommitted);
-    editor->document()->cropCanvas(QRectF(0,0,size.width()/2,size.height()/2));editor->finishCopy();
+    viewer->editVideoAnnotations(sink, source);
+    QTest::qWait(100);
+    QSignalSpy commits(editor, &VideoAnnotationWindow::annotationsCommitted);
+    editor->document()->cropCanvas(QRectF(0, 0, size.width() / 2, size.height() / 2));
+    editor->commitAnnotations();
     if(!commits.isEmpty()||!editor->isVisible()||job->annotationOverlay()!=overlay)return QStringLiteral("Invalid frame transform reached video export");
-    editor->document()->undo();editor->finishCopy();
+    editor->document()->undo();
+    editor->commitAnnotations();
     if(editor->isVisible()||job->annotationOverlay()!=overlay||core->currentVideo()!=source||core->annotationDocument()->renderToImage()!=original||core->annotationDocument()->undoStackDepth()!=depth)return QStringLiteral("Video annotation isolation/invalid edit recovery failed");
     if(!detailAction(viewer,QStringLiteral("nkshotClipClearAnnotations"))||editor||job->hasAnnotationOverlay())return QStringLiteral("Clear annotations did not end editable session");
-    editor=qobject_cast<ImageCopyEditor *>(viewer->editVideoAnnotations(sink,source));
+    editor = qobject_cast<VideoAnnotationWindow *>(viewer->editVideoAnnotations(sink, source));
     if(!editor||editor->document()->undoStackDepth()!=0)return QStringLiteral("Fresh annotation editor retained old history");
     QTest::qWait(150);editor->document()->tool()->setType(AnnotationTool::FreehandTool);
     editor->document()->tool()->setStrokeColor(Qt::white);editor->document()->tool()->setStrokeWidth(10);
     viewport=find(editor->contentItem(),QStringLiteral("nkshotAnnotationViewport"));if(!viewport)return QStringLiteral("Fresh viewport missing");
     QTest::mousePress(editor,Qt::LeftButton,Qt::NoModifier,viewport->mapToScene(a).toPoint());
     for(int i=1;i<=12;++i)QTest::mouseMove(editor,viewport->mapToScene(a+(b-a)*(i/12.)).toPoint(),15);
-    QTest::mouseRelease(editor,Qt::LeftButton,Qt::NoModifier,viewport->mapToScene(b).toPoint());editor->finishCopy();
+    QTest::mouseRelease(editor, Qt::LeftButton, Qt::NoModifier, viewport->mapToScene(b).toPoint());
+    editor->commitAnnotations();
     if(editor->isVisible()||!job->hasAnnotationOverlay())return QStringLiteral("Fresh annotation session did not commit");
     auto details=find(viewer->contentItem(),QStringLiteral("nkshotClipDetails"));
     if(details&&details->property("checked").toBool()&&!click(viewer,QStringLiteral("nkshotClipDetails")))return QStringLiteral("Annotation details failed to collapse");

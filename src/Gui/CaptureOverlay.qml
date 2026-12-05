@@ -336,9 +336,7 @@ MouseArea {
         id: screensRectItem
         readonly property bool allowToolbars: {
             let emptyHovered = (root.containsMouse || annotationsLoader.item?.hovered) && SelectionEditor.selection.empty
-            let menuVisible = ExportMenu.visible
-            menuVisible |= OptionsMenu.visible || optionsMenuButton.menu.visible
-            menuVisible |= HelpMenu.visible
+            let menuVisible = OptionsMenu.visible || optionsMenuButton.menu.visible
             menuVisible |= screenshotModeButton.menu.visible
             menuVisible |= RecordingModeMenu.visible || recordingModeButton.menu.visible
             menuVisible |= ftbLoader.item?.moreMenuVisible ?? false
@@ -425,8 +423,6 @@ MouseArea {
                 && !optionsMenuButton.menu.visible
                 && !screenshotModeButton.menu.visible
                 && !recordingModeButton.menu.visible
-                && !ExportMenu.visible
-                && !HelpMenu.visible
             readonly property point targetPoint: {
                 if (idleLoupeActive || SelectionEditor.magnifierLocation === SelectionEditor.FollowMouse) {
                     return SelectionEditor.mousePosition
@@ -734,19 +730,14 @@ MouseArea {
                         objectName: "nkshotCaptureMoreMenu"
                         anchorItem: captureMoreButton
                         preferredSide: "bottom"
+                        width: 220
                         CaptureMenuItem { action: SaveAsAction {} }
                         CaptureMenuItem {
                             visible: SpectacleCore.ocrAvailable
                             height: visible ? implicitHeight : 0
                             action: OcrAction {}
                         }
-                        CaptureMenuItem {
-                            text: i18nc("@action", "Export")
-                            icon.name: "document-share"
-                            hasSubMenu: true
-                            onTriggered: Qt.callLater(function() { ExportMenu.popup(captureMoreButton) })
-                        }
-                        QQC.MenuSeparator { contentItem: Rectangle { implicitHeight: 1; color: Qt.rgba(1, 1, 1, 0.16) } }
+                        GlassMenuSeparator { visionHud: true }
                         CaptureMenuItem {
                             text: i18nc("@action", "New Screenshot")
                             icon.name: "camera-photo"

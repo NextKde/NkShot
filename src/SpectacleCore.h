@@ -89,7 +89,7 @@ public:
     bool hasOpenedMedia() const { return !m_openedMediaSource.isEmpty(); }
     QUrl openedMediaCopyUrl() const;
     bool commitOpenedMedia(const QUrl &source, const QImage &image, bool video);
-
+    ViewerWindow *openImageInViewer(const QImage &image, const QString &title = {});
 
     int captureTimeRemaining() const;
     qreal captureProgress() const;
@@ -200,6 +200,7 @@ private:
     void activateRecordingTray();
     void initCaptureWindows(CaptureWindow::Mode mode);
     void initViewerWindow(ViewerWindow::Mode mode);
+    void applyViewerMedia(const QUrl &source, const QImage &image, bool video, const QString &title);
     void deleteWindows();
     void unityLauncherUpdate(const QVariantMap &properties) const;
     void setCurrentVideo(const QUrl &currentVideo);

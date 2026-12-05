@@ -6708,3 +6708,454 @@ msgstr "折叠为标签"
 msgctxt "@info"
 msgid "Pinned"
 msgstr "已贴图 · 展开"
+
+
+#: src/Gui/ViewerWindow.cpp
+#, kde-format
+msgctxt "@title:window"
+msgid "Clipboard image"
+msgstr "剪贴板图像"
+
+#: src/Gui/PinnedImageWindow.cpp
+#, kde-format
+msgctxt "@title:window"
+msgid "Pinned image"
+msgstr "贴图图像"
+
+#: src/Gui/SettingsDialog/SettingsWindow.cpp
+#, kde-format
+msgctxt "@title:window"
+msgid "Settings — NkShot"
+msgstr "设置 — NkShot"
+
+#: src/Gui/SettingsDialog/SettingsWindow.cpp
+#, kde-format
+msgctxt "@title:window"
+msgid "Choose Image Save Folder"
+msgstr "选择图片保存文件夹"
+
+#: src/Gui/SettingsDialog/SettingsWindow.cpp
+#, kde-format
+msgctxt "@title:window"
+msgid "Choose Video Save Folder"
+msgstr "选择视频保存文件夹"
+
+#: src/Gui/SettingsWindow.qml
+#, kde-format
+msgctxt "@item:inlistbox"
+msgid "Follow system"
+msgstr "跟随系统"
+
+#: src/Gui/SettingsWindow.qml
+#, kde-format
+msgctxt "@item:inlistbox"
+msgid "Rectangular region"
+msgstr "矩形区域"
+
+#: src/Gui/SettingsWindow.qml
+#, kde-format
+msgctxt "@item:inlistbox"
+msgid "All screens"
+msgstr "所有屏幕"
+
+#: src/Gui/SettingsWindow.qml
+#, kde-format
+msgctxt "@item:inlistbox"
+msgid "Use last-used capture mode"
+msgstr "使用上次捕获模式"
+
+#: src/Gui/SettingsWindow.qml
+#, kde-format
+msgctxt "@item:inlistbox"
+msgid "Do not take a screenshot"
+msgstr "不自动截屏"
+
+#: src/Gui/SettingsWindow.qml
+#, kde-format
+msgctxt "@item:inlistbox"
+msgid "Take a new screenshot"
+msgstr "重新截屏"
+
+#: src/Gui/SettingsWindow.qml
+#, kde-format
+msgctxt "@item:inlistbox"
+msgid "Open a new NkShot window"
+msgstr "打开新的 NkShot 窗口"
+
+#: src/Gui/SettingsWindow.qml
+#, kde-format
+msgctxt "@item:inlistbox"
+msgid "Focus the existing window"
+msgstr "聚焦现有窗口"
+
+#: src/Gui/SettingsWindow.qml
+#, kde-format
+msgctxt "@item:inlistbox"
+msgid "Do nothing"
+msgstr "无操作"
+
+#: src/Gui/SettingsWindow.qml
+#, kde-format
+msgctxt "@item:inlistbox"
+msgid "Copy image to clipboard"
+msgstr "复制图像到剪贴板"
+
+#: src/Gui/SettingsWindow.qml
+#, kde-format
+msgctxt "@item:inlistbox"
+msgid "Copy file location to clipboard"
+msgstr "复制文件路径到剪贴板"
+
+#: src/Gui/SettingsWindow.qml
+#, kde-format
+msgctxt "@item:inlistbox"
+msgid "Never"
+msgstr "从不"
+
+#: src/Gui/SettingsWindow.qml
+#, kde-format
+msgctxt "@item:inlistbox"
+msgid "Always"
+msgstr "始终"
+
+#: src/Gui/SettingsWindow.qml
+#, kde-format
+msgctxt "@item:inlistbox"
+msgid "Until NkShot closes"
+msgstr "仅在 NkShot 运行期间"
+
+#: src/Gui/SettingsWindow.qml
+#, kde-format
+msgctxt "@item:inlistbox"
+msgid "When Shift is held"
+msgstr "按住 Shift 键时"
+
+#: src/Gui/SettingsWindow.qml
+#, kde-format
+msgctxt "@title:tab"
+msgid "General"
+msgstr "常规"
+
+#: src/Gui/SettingsWindow.qml
+#, kde-format
+msgctxt "@title:tab"
+msgid "Saving"
+msgstr "保存"
+
+#: src/Gui/SettingsWindow.qml
+#, kde-format
+msgctxt "@title:tab"
+msgid "OCR"
+msgstr "识别"
+
+#: src/Gui/SettingsWindow.qml
+#, kde-format
+msgctxt "@title:tab"
+msgid "Shortcuts"
+msgstr "快捷键"
+
+#: src/Gui/SettingsWindow.qml
+#, kde-format
+msgctxt "@title:group"
+msgid "Appearance & Language"
+msgstr "外观与语言"
+
+#: src/Gui/SettingsWindow.qml
+#, kde-format
+msgctxt "@label"
+msgid "Interface language"
+msgstr "界面语言"
+
+#: src/Gui/SettingsWindow.qml
+#, kde-format
+msgctxt "@info"
+msgid "Language preference saved. Restart NkShot to apply."
+msgstr "语言设置已保存，重启 NkShot 后生效。"
+
+#: src/Gui/SettingsWindow.qml
+#, kde-format
+msgctxt "@info"
+msgid "Follow the system locale by default or choose a fixed interface language."
+msgstr "默认跟随系统区域语言，也可手动指定界面语言。"
+
+#: src/Gui/SettingsWindow.qml
+#, kde-format
+msgctxt "@label"
+msgid "Liquid glass material"
+msgstr "液态玻璃材质"
+
+#: src/Gui/SettingsWindow.qml
+#, kde-format
+msgctxt "@info"
+msgid "Use translucent frosted glass on floating capture bars and menus."
+msgstr "在悬浮工具栏与菜单上启用半透明磨砂玻璃效果。"
+
+#: src/Gui/SettingsWindow.qml
+#, kde-format
+msgctxt "@label"
+msgid "Reduce animations"
+msgstr "减弱动态效果"
+
+#: src/Gui/SettingsWindow.qml
+#, kde-format
+msgctxt "@info"
+msgid "Minimize sliding and spring animations on floating controls."
+msgstr "减少悬浮控件的滑动与弹性动画效果。"
+
+#: src/Gui/SettingsWindow.qml
+#, kde-format
+msgctxt "@title:group"
+msgid "Capture Behavior"
+msgstr "截图行为"
+
+#: src/Gui/SettingsWindow.qml
+#, kde-format
+msgctxt "@label"
+msgid "When NkShot launches"
+msgstr "启动 NkShot 时"
+
+#: src/Gui/SettingsWindow.qml
+#, kde-format
+msgctxt "@label"
+msgid "When Print key is pressed while running"
+msgstr "运行时按下 Print 键"
+
+#: src/Gui/SettingsWindow.qml
+#, kde-format
+msgctxt "@label"
+msgid "After taking a screenshot"
+msgstr "截屏后剪贴板操作"
+
+#: src/Gui/SettingsWindow.qml
+#, kde-format
+msgctxt "@label"
+msgid "Save screenshot automatically"
+msgstr "自动保存截图"
+
+#: src/Gui/SettingsWindow.qml
+#, kde-format
+msgctxt "@info"
+msgid "Write screenshots straight to your default folder."
+msgstr "截屏后直接写入默认保存文件夹。"
+
+#: src/Gui/SettingsWindow.qml
+#, kde-format
+msgctxt "@label"
+msgid "Play shutter sound"
+msgstr "播放快门音效"
+
+#: src/Gui/SettingsWindow.qml
+#, kde-format
+msgctxt "@label"
+msgid "Floating thumbnail duration"
+msgstr "悬浮缩略图停留时间"
+
+#: src/Gui/SettingsWindow.qml
+#, kde-format
+msgctxt "@info"
+msgid "Seconds the quick preview stays in the bottom-right corner."
+msgstr "截图后右下角快捷浮卡停留的秒数。"
+
+#: src/Gui/SettingsWindow.qml
+#, kde-format
+msgctxt "@item:valuesuffix %1 seconds"
+msgid "%1 s"
+msgstr "%1 秒"
+
+#: src/Gui/SettingsWindow.qml
+#, kde-format
+msgctxt "@title:group"
+msgid "Region Selection"
+msgstr "区域选区"
+
+#: src/Gui/SettingsWindow.qml
+#, kde-format
+msgctxt "@label"
+msgid "Accept region on mouse release"
+msgstr "松开鼠标即完成选区"
+
+#: src/Gui/SettingsWindow.qml
+#, kde-format
+msgctxt "@info"
+msgid "Capture immediately when you finish dragging a region."
+msgstr "拖选区域后松开鼠标左键立即确认截屏。"
+
+#: src/Gui/SettingsWindow.qml
+#, kde-format
+msgctxt "@label"
+msgid "Remember selected area"
+msgstr "记住上次选区"
+
+#: src/Gui/SettingsWindow.qml
+#, kde-format
+msgctxt "@label"
+msgid "Show pixel magnifier"
+msgstr "显示像素放大镜"
+
+#: src/Gui/SettingsWindow.qml
+#, kde-format
+msgctxt "@label"
+msgid "Use light selection mask"
+msgstr "使用浅色选区遮罩"
+
+#: src/Gui/SettingsWindow.qml
+#, kde-format
+msgctxt "@info"
+msgid "Brighten unselected screen areas instead of dimming them."
+msgstr "提亮未选中的屏幕区域，而非变暗遮罩。"
+
+#: src/Gui/SettingsWindow.qml
+#, kde-format
+msgctxt "@title:group"
+msgid "Image Saving"
+msgstr "图片保存"
+
+#: src/Gui/SettingsWindow.qml
+#, kde-format
+msgctxt "@label"
+msgid "Save location"
+msgstr "保存位置"
+
+#: src/Gui/SettingsWindow.qml
+#, kde-format
+msgctxt "@action"
+msgid "Choose…"
+msgstr "选择…"
+
+#: src/Gui/SettingsWindow.qml
+#, kde-format
+msgctxt "@label"
+msgid "Default image format"
+msgstr "默认图片格式"
+
+#: src/Gui/SettingsWindow.qml
+#, kde-format
+msgctxt "@label"
+msgid "Compression quality"
+msgstr "压缩质量"
+
+#: src/Gui/SettingsWindow.qml
+#, kde-format
+msgctxt "@info"
+msgid "Higher quality produces larger lossy image files."
+msgstr "质量越高，有损压缩生成的文件体积越大。"
+
+#: src/Gui/SettingsWindow.qml
+#, kde-format
+msgctxt "@info"
+msgid "Selected format uses lossless compression."
+msgstr "当前选择的格式采用无损压缩。"
+
+#: src/Gui/SettingsWindow.qml
+#, kde-format
+msgctxt "@label"
+msgid "Filename template"
+msgstr "文件名模板"
+
+#: src/Gui/SettingsWindow.qml
+#, kde-format
+msgctxt "@info"
+msgid "Preview: %1"
+msgstr "预览：%1"
+
+#: src/Gui/SettingsWindow.qml
+#, kde-format
+msgctxt "@label"
+msgid "Image filename template"
+msgstr "图片文件名模板"
+
+#: src/Gui/SettingsWindow.qml
+#, kde-format
+msgctxt "@title:group"
+msgid "Video Saving"
+msgstr "录屏保存"
+
+#: src/Gui/SettingsWindow.qml
+#, kde-format
+msgctxt "@label"
+msgid "Default video format"
+msgstr "默认视频格式"
+
+#: src/Gui/SettingsWindow.qml
+#, kde-format
+msgctxt "@label"
+msgid "Video filename template"
+msgstr "录屏文件名模板"
+
+#: src/Gui/SettingsWindow.qml
+#, kde-format
+msgctxt "@title:group"
+msgid "Local Text Recognition (OCR)"
+msgstr "本地文字识别（OCR）"
+
+#: src/Gui/SettingsWindow.qml
+#, kde-format
+msgctxt "@info"
+msgid "OCR is unavailable"
+msgstr "OCR 识别不可用"
+
+#: src/Gui/SettingsWindow.qml
+#, kde-format
+msgctxt "@info"
+msgid "Install Tesseract and its language packs to extract text from screenshots locally."
+msgstr "安装 Tesseract 及对应语言包后即可离线提取截图文字。"
+
+#: src/Gui/SettingsWindow.qml
+#, kde-format
+msgctxt "@label"
+msgid "Close window after text extraction"
+msgstr "提取文字后自动关闭"
+
+#: src/Gui/SettingsWindow.qml
+#, kde-format
+msgctxt "@info"
+msgid "Skip auto-saving and dismiss capture after OCR completes."
+msgstr "OCR 识别完成后跳过自动保存并关闭捕获窗口。"
+
+#: src/Gui/SettingsWindow.qml
+#, kde-format
+msgctxt "@title:group"
+msgid "Recognition Languages (%1 / 4)"
+msgstr "识别语言（%1 / 4）"
+
+#: src/Gui/SettingsWindow.qml
+#, kde-format
+msgctxt "@info"
+msgid "Press any key combination now, or press Esc to cancel."
+msgstr "请按下组合键，或按 Esc 取消录制。"
+
+#: src/Gui/SettingsWindow.qml
+#, kde-format
+msgctxt "@info"
+msgid "Click a shortcut pill to assign a global key combination."
+msgstr "点击右侧按钮可录制全局快捷键。"
+
+#: src/Gui/SettingsWindow.qml
+#, kde-format
+msgctxt "@action"
+msgid "Reset defaults"
+msgstr "恢复默认"
+
+#: src/Gui/SettingsWindow.qml
+#, kde-format
+msgctxt "@title:group"
+msgid "Global Shortcuts"
+msgstr "全局快捷键"
+
+#: src/Gui/SettingsWindow.qml
+#, kde-format
+msgctxt "@info"
+msgid "Press shortcut…"
+msgstr "按下快捷键…"
+
+#: src/Gui/SettingsWindow.qml
+#, kde-format
+msgctxt "@info"
+msgid "Record"
+msgstr "点击录制"
+
+#: src/Gui/SettingsWindow.qml
+#, kde-format
+msgctxt "@action"
+msgid "Clear shortcut"
+msgstr "清除快捷键"

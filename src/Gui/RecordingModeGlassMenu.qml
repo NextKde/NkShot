@@ -8,6 +8,7 @@ import org.kde.spectacle.private
 
 GlassMenu {
     id: root
+    width: 220
     Instantiator {
         id: instantiator
         model: RecordingModeModel

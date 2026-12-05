@@ -5,16 +5,16 @@
 #include "OptionsMenu.h"
 
 #include "CaptureModeModel.h"
+#include "Gui/SettingsDialog/SettingsWindow.h"
 #include "Gui/SmartSpinBox.h"
-#include "Gui/SettingsDialog/SettingsDialog.h"
 #include "SpectacleCore.h"
 #include "WidgetWindowUtils.h"
-#include "HelpMenu.h"
 #include "settings.h"
 
 #include <KLocalizedString>
 #include <KStandardActions>
 
+#include <QGuiApplication>
 #include <QHBoxLayout>
 #include <QLabel>
 #include <QList>
@@ -162,12 +162,6 @@ OptionsMenu::OptionsMenu(QWidget *parent)
     addSeparator();
 
     addAction(KStandardActions::preferences(this, &OptionsMenu::showPreferencesDialog, this));
-
-    addMenu(HelpMenu::instance());
-    connect(this, &OptionsMenu::aboutToShow,
-            this, [this] {
-                setWidgetTransientParentToWidget(HelpMenu::instance(), this);
-            });
 }
 
 OptionsMenu::~OptionsMenu()
@@ -193,18 +187,11 @@ OptionsMenu *OptionsMenu::instance()
 
 void OptionsMenu::showPreferencesDialog()
 {
-    KConfigDialog *dialog = KConfigDialog::exists(u"settings"_s);
-    if (!dialog) {
-        dialog = new SettingsDialog;
-        dialog->setAttribute(Qt::WA_DeleteOnClose);
+    QWindow *parentWindow = getWidgetTransientParent(this);
+    if (!parentWindow) {
+        parentWindow = QGuiApplication::focusWindow();
     }
-
-    // properly set the transientparent chain
-    setWidgetTransientParent(dialog, getWidgetTransientParent(this));
-
-    // HACK: how to make it appear on top of the fullscreen window? dialog->setWindowFlags(Qt::Popup); is an ugly way
-
-    dialog->show();
+    SettingsWindow::showSingleton(SpectacleCore::instance()->getQmlEngine(), parentWindow);
 }
 
 void OptionsMenu::delayActionLayoutUpdate()

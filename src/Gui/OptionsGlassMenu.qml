@@ -14,7 +14,6 @@ GlassMenu {
     width: 280
 
     readonly property color sectionColor: visionHud ? Qt.rgba(1, 1, 1, 0.52) : Kos.AppTheme.mutedText
-    readonly property color dividerColor: visionHud ? Qt.rgba(1, 1, 1, 0.16) : Kos.AppTheme.border
 
     component SectionHeader: QQC.Label {
         font.pixelSize: 11
@@ -29,13 +28,6 @@ GlassMenu {
     component ToggleMenuItem: GlassMenuItem {
         checkable: true
         symbol: checked ? "dialog-ok" : ""
-    }
-
-    component MenuDivider: QQC.MenuSeparator {
-        contentItem: Rectangle {
-            implicitHeight: 1
-            color: root.dividerColor
-        }
     }
 
     SectionHeader {
@@ -107,7 +99,7 @@ GlassMenu {
         }
     }
 
-    MenuDivider {}
+    GlassMenuSeparator { visionHud: root.visionHud }
 
     SectionHeader {
         text: i18nc("@title:menu", "Recording Settings")
@@ -131,7 +123,7 @@ GlassMenu {
         onTriggered: Settings.videoRecordMicrophone = checked
     }
 
-    MenuDivider {}
+    GlassMenuSeparator { visionHud: root.visionHud }
 
     GlassMenuItem {
         text: i18nc("@action", "Configure NkShot…")

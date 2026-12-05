@@ -19,6 +19,10 @@
         <label>Reduce control animations</label>
         <default>false</default>
     </entry>
+    <entry name="uiLanguage" type="String">
+        <label>Interface language override (empty follows system)</label>
+        <default></default>
+    </entry>
     <entry name="launchAction" type="Enum">
         <label>What to do when Spectacle is launched</label>
         <choices>

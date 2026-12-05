@@ -1,9 +1,10 @@
 // SPDX-License-Identifier: GPL-3.0-only
 #include "PinnedImageWindow.h"
-#include "ImageCopyEditor.h"
 #include "Imaging/LocalTextExtraction.h"
 #include "OcrTextWindow.h"
 #include "RecentMediaModel.h"
+#include "SpectacleCore.h"
+#include "ViewerWindow.h"
 #include "settings.h"
 #include <KLocalizedString>
 #include <LayerShellQt/Window>
@@ -460,13 +461,10 @@ QUrl PinnedImageWindow::imageSource() const { return QUrl(QStringLiteral("image:
 void PinnedImageWindow::copyImage() { QApplication::clipboard()->setImage(m_image); Q_EMIT imageCopied(); }
 QQuickWindow *PinnedImageWindow::editCopy()
 {
-    if(m_image.isNull()||qint64(m_image.width())*m_image.height()>40'000'000)return nullptr;
-    if(!m_copyEditor) {
-        auto editor=new ImageCopyEditor(m_image,engine());
-        if(editor->status()!=QQuickView::Ready){delete editor;return nullptr;}
-        m_copyEditor=editor;
+    if (m_image.isNull() || qint64(m_image.width()) * m_image.height() > 40'000'000) {
+        return nullptr;
     }
-    m_copyEditor->show();m_copyEditor->requestActivate();return m_copyEditor;
+    return SpectacleCore::instance()->openImageInViewer(m_image, i18nc("@title:window", "Pinned image"));
 }
 void PinnedImageWindow::saveAs()
 {

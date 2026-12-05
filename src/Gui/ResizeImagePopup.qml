@@ -15,7 +15,9 @@ Kos.LiquidDialog {
     signal createCopy(int pixelWidth, int quarterTurns, bool mirror)
     width: Math.min(360, parent.width - 32)
     anchors.centerIn: parent
-    sourceItem: parent
+    cornerRadius: 20
+    padding: 20
+    closePolicy: QQC.Popup.CloseOnEscape | QQC.Popup.CloseOnPressOutside
     focus: true
     header: null
     footer: null

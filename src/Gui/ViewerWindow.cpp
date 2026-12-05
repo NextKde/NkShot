@@ -6,32 +6,39 @@
  */
 
 #include "ViewerWindow.h"
+#include "ColorPickerWindow.h"
+#include "FrameInspectionWindow.h"
+#include "ImageAdjustmentsPreview.h"
+#include "ImageCombineWindow.h"
+#include "Imaging/CodeScanner.h"
+#include "Imaging/ImageAdjustments.h"
+#include "Imaging/ImageExport.h"
+#include "Imaging/ImageTransforms.h"
+#include "Imaging/TextCover.h"
 #include "LocalMediaLoader.h"
+#include "Media/VideoClipJob.h"
 #include "MediaDropPolicy.h"
+#include "OcrManager.h"
+#include "OcrTextWindow.h"
+#include "PinnedImageWindow.h"
+#include "PresentationPreview.h"
+#include "QuickNoteWindow.h"
 #include "RecentMediaModel.h"
 #include "RecentThumbnails.h"
 #include "RecordingPreparation.h"
-#include <QMessageBox>
-#include <QProgressDialog>
-#include <QVideoSink>
-#include <QVideoFrame>
 #include "ScrollCaptureWindow.h"
-#include "PinnedImageWindow.h"
-#include "ImageCopyEditor.h"
-#include "ImageCombineWindow.h"
-#include "FrameInspectionWindow.h"
-#include "PresentationPreview.h"
-#include "QuickNoteWindow.h"
-#include "ColorPickerWindow.h"
-#include "OcrTextWindow.h"
-#include "Imaging/ImageTransforms.h"
-#include "Imaging/CodeScanner.h"
-#include "OcrManager.h"
-#include "Media/VideoClipJob.h"
+#include "TextCoverSession.h"
+#include "VideoAnnotationWindow.h"
+#include "settings.h"
+#include <KQuickImageEditor/AnnotationDocument>
 #include <QFileDialog>
 #include <QFutureWatcher>
+#include <QMessageBox>
+#include <QProgressDialog>
+#include <QStandardPaths>
+#include <QVideoFrame>
+#include <QVideoSink>
 #include <QtConcurrentRun>
-#include <KQuickImageEditor/AnnotationDocument>
 
 #include "Config.h"
 #include "Gui/ExportMenu.h"
@@ -45,12 +52,46 @@
 
 #include <QApplication>
 #include <QClipboard>
-#include <QMimeData>
 #include <QDrag>
 #include <QFile>
 #include <QMimeData>
-#include <QShortcut>
+#include <QMutex>
+#include <QMutexLocker>
+#include <QQmlEngine>
+#include <QQuickImageProvider>
 #include <QScreen>
+#include <QShortcut>
+#include <algorithm>
+
+class AmbientImageProvider : public QQuickImageProvider
+{
+public:
+    AmbientImageProvider()
+        : QQuickImageProvider(Image)
+    {
+    }
+
+    void setImage(const QImage &image)
+    {
+        QMutexLocker lock(&m_mutex);
+        m_image = image;
+    }
+
+    QImage requestImage(const QString &, QSize *size, const QSize &) override
+    {
+        QMutexLocker lock(&m_mutex);
+        if (size) {
+            *size = m_image.size();
+        }
+        return m_image;
+    }
+
+private:
+    QMutex m_mutex;
+    QImage m_image;
+};
+
+static quint64 s_ambientProviderId = 0;
 
 using namespace Qt::StringLiterals;
 
@@ -67,6 +108,8 @@ ViewerWindow::ViewerWindow(Mode mode, QQmlEngine *engine, QWindow *parent)
         setFlags(flags() | Qt::FramelessWindowHint);
     }
     m_presentationPreview = new PresentationPreview(engine, this);
+    m_adjustmentPreview = new ImageAdjustmentsPreview(engine, this);
+    m_textCoverSession = new TextCoverSession(engine, this);
     m_recentThumbnails = new RecentThumbnails(engine, this);
     connect(NkShot::RecentMediaModel::instance(), &NkShot::RecentMediaModel::changed, this, [this] {
         if (m_recentThumbnails->active()) beginRecentThumbnails();
@@ -136,6 +179,20 @@ ViewerWindow::ViewerWindow(Mode mode, QQmlEngine *engine, QWindow *parent)
     }
 
     // set up QML
+    m_ambientProvider = new AmbientImageProvider;
+    m_ambientProviderId = QStringLiteral("nkshotambient%1").arg(++s_ambientProviderId);
+    if (engine) {
+        engine->addImageProvider(m_ambientProviderId, m_ambientProvider);
+    }
+    if (auto *document = SpectacleCore::instance()->annotationDocument()) {
+        connect(document, &AnnotationDocument::repaintNeeded, this, [this](AnnotationDocument::RepaintTypes types) {
+            if (types.testFlag(AnnotationDocument::RepaintType::BaseImage)) {
+                updateAmbientColors();
+            }
+        });
+    }
+    connect(SpectacleCore::instance(), &SpectacleCore::videoModeChanged, this, &ViewerWindow::updateAmbientColors);
+    updateAmbientColors();
     setResizeMode(QQuickView::SizeRootObjectToView);
     setMode(mode); // sets source and other stuff based on mode.
     // New images choose their own opening shape. Later resizing belongs to the
@@ -271,6 +328,159 @@ bool ViewerWindow::createPresentationCopy()
         i18nc("@info", "The styled copy could not be created. Your original and edits are unchanged."), source);
     return true;
 }
+
+QObject *ViewerWindow::adjustmentPreviewObject() const
+{
+    return m_adjustmentPreview;
+}
+
+bool ViewerWindow::beginAdjustments()
+{
+    if (m_resizingImage || SpectacleCore::instance()->videoMode())
+        return false;
+    auto doc = SpectacleCore::instance()->annotationDocument();
+    doc->selectedItemWrapper()->commitChanges();
+    if (!m_adjustmentPreview->begin(doc->renderToImage())) {
+        InlineMessageModel::instance()->push(InlineMessageModel::Warning, i18nc("@info", "This image cannot be adjusted. Use a smaller image."));
+        return false;
+    }
+    return true;
+}
+
+void ViewerWindow::cancelAdjustments()
+{
+    m_adjustmentPreview->clear();
+}
+
+bool ViewerWindow::createAdjustedCopy()
+{
+    if (m_resizingImage || SpectacleCore::instance()->videoMode() || !m_adjustmentPreview->ready())
+        return false;
+    const auto source = m_adjustmentPreview->source();
+    const auto options = m_adjustmentPreview->options();
+    createImageCopy(
+        [options](const QImage &snapshot) {
+            return NkShot::Imaging::adjustedCopy(snapshot, options);
+        },
+        i18nc("@title:window", "Adjusted copy — NkShot"),
+        i18nc("@info", "The adjusted copy could not be created. Your edits are unchanged."),
+        source);
+    return true;
+}
+
+QObject *ViewerWindow::textCoverSessionObject() const
+{
+    return m_textCoverSession;
+}
+
+bool ViewerWindow::beginTextCover()
+{
+    if (m_resizingImage || SpectacleCore::instance()->videoMode())
+        return false;
+    auto doc = SpectacleCore::instance()->annotationDocument();
+    doc->selectedItemWrapper()->commitChanges();
+    auto languages = Settings::ocrLanguages();
+    if (languages.isEmpty())
+        languages = {QStringLiteral("eng")};
+    if (!m_textCoverSession->begin(doc->renderToImage(), languages)) {
+        InlineMessageModel::instance()->push(
+            InlineMessageModel::Warning,
+            i18nc("@info", "Text covering is unavailable for this image or the previous reading is still finishing. Try a smaller image or wait briefly."));
+        return false;
+    }
+    return true;
+}
+
+void ViewerWindow::cancelTextCover()
+{
+    m_textCoverSession->clear();
+}
+
+bool ViewerWindow::createCoveredCopy()
+{
+    if (m_resizingImage || SpectacleCore::instance()->videoMode() || !m_textCoverSession->ready())
+        return false;
+    const auto source = m_textCoverSession->source();
+    const auto regions = m_textCoverSession->selectedRegions();
+    if (source.isNull() || regions.isEmpty())
+        return false;
+    createImageCopy(
+        [regions](const QImage &snapshot) {
+            return NkShot::Imaging::coveredTextCopy(snapshot, regions);
+        },
+        i18nc("@title:window", "Covered text copy — NkShot"),
+        i18nc("@info", "The covered copy could not be created. Your original and edits are unchanged."),
+        source);
+    return true;
+}
+
+bool ViewerWindow::jpegAvailable() const
+{
+    return NkShot::Imaging::imageExportAvailable(NkShot::Imaging::ImageExportFormat::Jpeg);
+}
+
+bool ViewerWindow::webpAvailable() const
+{
+    return NkShot::Imaging::imageExportAvailable(NkShot::Imaging::ImageExportFormat::WebpLossless);
+}
+
+bool ViewerWindow::exportImageAs(int format, int quality)
+{
+    if (m_resizingImage || SpectacleCore::instance()->videoMode())
+        return false;
+    if (m_exportDialog) {
+        m_exportDialog->raise();
+        m_exportDialog->activateWindow();
+        return false;
+    }
+    if ((format != 0 && format != 1) || (format == 0 && (quality < 1 || quality > 100))) {
+        InlineMessageModel::instance()->push(InlineMessageModel::Warning, i18nc("@info", "Choose a supported export format and quality."));
+        return false;
+    }
+    const auto selected = format == 0 ? NkShot::Imaging::ImageExportFormat::Jpeg : NkShot::Imaging::ImageExportFormat::WebpLossless;
+    if (!NkShot::Imaging::imageExportAvailable(selected)) {
+        InlineMessageModel::instance()->push(InlineMessageModel::Warning, i18nc("@info", "This image format is unavailable. Save a PNG instead."));
+        return false;
+    }
+    auto doc = SpectacleCore::instance()->annotationDocument();
+    doc->selectedItemWrapper()->commitChanges();
+    const QImage snapshot = doc->renderToImage();
+    if (snapshot.isNull())
+        return false;
+
+    auto dialog = new QFileDialog;
+    m_exportDialog = dialog;
+    dialog->setObjectName(QStringLiteral("nkshotImageExportDialog"));
+    dialog->setAttribute(Qt::WA_DeleteOnClose);
+    dialog->setWindowTitle(i18nc("@title:window", "Export Sharing Copy"));
+    dialog->setAcceptMode(QFileDialog::AcceptSave);
+    dialog->setFileMode(QFileDialog::AnyFile);
+    dialog->setNameFilter(format == 0 ? i18nc("@item:inlistbox", "JPEG image (*.jpg *.jpeg)") : i18nc("@item:inlistbox", "WebP image (*.webp)"));
+    const auto suffix = format == 0 ? QStringLiteral("jpg") : QStringLiteral("webp");
+    dialog->setDefaultSuffix(suffix);
+    dialog->setDirectory(QStandardPaths::writableLocation(QStandardPaths::PicturesLocation));
+    dialog->selectFile(QStringLiteral("NkShot-edited.") + suffix);
+    dialog->winId();
+    dialog->windowHandle()->setTransientParent(this);
+    dialog->setWindowModality(Qt::WindowModal);
+    connect(dialog, &QObject::destroyed, this, &ViewerWindow::openingMediaChanged);
+    connect(dialog, &QFileDialog::accepted, this, [dialog, snapshot, selected, quality] {
+        const auto paths = dialog->selectedFiles();
+        if (paths.isEmpty())
+            return;
+        QString error;
+        if (!NkShot::Imaging::saveImageCopy(snapshot, paths.first(), selected, quality, &error)) {
+            InlineMessageModel::instance()->push(InlineMessageModel::Error, i18nc("@info", "Could not export image: %1", error));
+            return;
+        }
+        NkShot::RecentMediaModel::instance()->remember(QUrl::fromLocalFile(paths.first()));
+        InlineMessageModel::instance()->push(InlineMessageModel::Saved,
+                                             i18nc("@info", "Sharing copy exported. This editing session is unchanged; Save still creates a PNG."));
+    });
+    dialog->open();
+    Q_EMIT openingMediaChanged();
+    return true;
+}
 void ViewerWindow::createImageCopy(std::function<QImage(const QImage &)> transform, const QString &title, const QString &failure, const QImage &sourceSnapshot)
 {
     if (m_resizingImage || SpectacleCore::instance()->videoMode()) return;
@@ -360,9 +570,8 @@ void ViewerWindow::combineImages(bool stackWithoutOverlap, bool horizontal)
 
 bool ViewerWindow::canOpenMedia() const
 {
-    return !m_openingMedia && SpectacleCore::instance()->canOpenMedia()
-        && !m_clipJob->busy() && !choosingClipOutput()
-        && !m_combiningImages && !m_resizingImage && !m_frameInspector;
+    return !m_openingMedia && SpectacleCore::instance()->canOpenMedia() && !m_clipJob->busy() && !choosingClipOutput() && !m_exportDialog && !m_combiningImages
+        && !m_resizingImage && !m_frameInspector;
 }
 
 bool ViewerWindow::canDropMedia() const
@@ -402,15 +611,7 @@ QQuickWindow *ViewerWindow::editClipboardImage()
             i18nc("@info","The clipboard image could not be opened. Use an image up to 40 megapixels, 8192 pixels wide and 32000 pixels tall."));
         return nullptr;
     }
-    auto editor=new ImageCopyEditor(image,engine());
-    if(editor->status()!=QQuickView::Ready){
-        delete editor;
-        InlineMessageModel::instance()->push(InlineMessageModel::Error,
-            i18nc("@info","The image editor could not be opened. Your clipboard and current document are unchanged."));
-        return nullptr;
-    }
-    editor->setTitle(i18nc("@title:window","Edit clipboard image — NkShot"));
-    editor->setScreen(screen());editor->show();editor->requestActivate();return editor;
+    return SpectacleCore::instance()->openImageInViewer(image, i18nc("@title:window", "Clipboard image"));
 }
 
 void ViewerWindow::finishOpeningMedia()
@@ -547,7 +748,12 @@ ViewerWindow::~ViewerWindow()
     disconnect(this, &QWindow::visibleChanged, this, &ViewerWindow::openingMediaChanged);
     cancelClipExport();
     delete m_combineDialog;
+    delete m_exportDialog;
+    delete m_videoAnnotationEditor;
     InlineMessageModel::instance()->clear();
+    if (engine() && !m_ambientProviderId.isEmpty()) {
+        engine()->removeImageProvider(m_ambientProviderId);
+    }
     if (s_viewerWindowInstance == this) {
         s_viewerWindowInstance = nullptr;
     }
@@ -880,13 +1086,14 @@ QQuickWindow *ViewerWindow::editVideoAnnotations(QVideoSink *sink, const QUrl &s
     auto image=frame.toImage();
     if(image.isNull()||image.size()!=m_clipJob->sourceSize())return nullptr;
     image.setDevicePixelRatio(1);
-    auto editor=new ImageCopyEditor(image,engine(),true);
+    auto editor = new VideoAnnotationWindow(image, engine());
     if(editor->status()!=QQuickView::Ready){delete editor;return nullptr;}
     m_videoAnnotationEditor=editor;
     const auto session=m_annotationSession;
-    connect(editor,&ImageCopyEditor::annotationsCommitted,this,[this,source,session](const QImage &overlay){
-        if(session!=m_annotationSession||!m_clipJob||m_clipJob->sourceUrl()!=source
-            ||SpectacleCore::instance()->currentVideo()!=source||m_clipSaveDialog)return;
+    connect(editor, &VideoAnnotationWindow::annotationsCommitted, this, [this, source, session](const QImage &overlay) {
+        if (session != m_annotationSession || !m_clipJob || m_clipJob->sourceUrl() != source || SpectacleCore::instance()->currentVideo() != source
+            || m_clipSaveDialog)
+            return;
         m_clipJob->setAnnotationOverlay(overlay);
         requestActivate();
     });
@@ -983,4 +1190,89 @@ void ViewerWindow::beginRecentThumbnails()
             urls.append(model->data(index, NkShot::RecentMediaModel::UrlRole).toUrl());
     }
     m_recentThumbnails->begin(urls);
+}
+
+QUrl ViewerWindow::ambientImageSource() const
+{
+    if (!m_hasAmbientColors || m_ambientProviderId.isEmpty()) {
+        return {};
+    }
+    return QUrl(QStringLiteral("image://%1/%2").arg(m_ambientProviderId).arg(m_ambientRevision));
+}
+
+void ViewerWindow::updateAmbientColors()
+{
+    const auto core = SpectacleCore::instance();
+    const QImage img = core && core->annotationDocument() ? core->annotationDocument()->baseImage() : QImage();
+    if (!core || core->videoMode() || img.isNull()) {
+        if (m_hasAmbientColors) {
+            if (m_ambientProvider) {
+                m_ambientProvider->setImage({});
+            }
+            m_hasAmbientColors = false;
+            m_ambientCacheKey = 0;
+            ++m_ambientRevision;
+            Q_EMIT ambientColorsChanged();
+        }
+        return;
+    }
+    if (m_hasAmbientColors && m_ambientCacheKey == img.cacheKey()) {
+        return;
+    }
+
+    constexpr int kDim = 48;
+    constexpr int kRadius = 6;
+    QImage buf = img.scaled(QSize(kDim, kDim), Qt::IgnoreAspectRatio, Qt::SmoothTransformation).convertToFormat(QImage::Format_ARGB32);
+
+    // Subtle vibrancy lift so desaturated screenshots still produce a rich gradient.
+    for (int y = 0; y < kDim; ++y) {
+        auto *row = reinterpret_cast<QRgb *>(buf.scanLine(y));
+        for (int x = 0; x < kDim; ++x) {
+            QColor c = QColor::fromRgba(row[x]).toHsv();
+            const float hue = c.hsvHueF();
+            const float sat = hue < 0.0f ? 0.0f : std::min(c.hsvSaturationF() * 1.22f, 0.85f);
+            const float val = std::clamp(c.valueF(), 0.18f, 0.94f);
+            row[x] = QColor::fromHsvF(hue < 0.0f ? 0.0f : hue, sat, val).rgba();
+        }
+    }
+
+    // 3 separable box-blur passes yield a smooth Gaussian-like multi-color ambient field.
+    QImage tmp(kDim, kDim, QImage::Format_ARGB32);
+    constexpr int kWindow = kRadius * 2 + 1;
+    for (int pass = 0; pass < 3; ++pass) {
+        for (int y = 0; y < kDim; ++y) {
+            const auto *src = reinterpret_cast<const QRgb *>(buf.constScanLine(y));
+            auto *dst = reinterpret_cast<QRgb *>(tmp.scanLine(y));
+            for (int x = 0; x < kDim; ++x) {
+                int r = 0, g = 0, b = 0;
+                for (int dx = -kRadius; dx <= kRadius; ++dx) {
+                    const QRgb px = src[std::clamp(x + dx, 0, kDim - 1)];
+                    r += qRed(px);
+                    g += qGreen(px);
+                    b += qBlue(px);
+                }
+                dst[x] = qRgb(r / kWindow, g / kWindow, b / kWindow);
+            }
+        }
+        for (int x = 0; x < kDim; ++x) {
+            for (int y = 0; y < kDim; ++y) {
+                int r = 0, g = 0, b = 0;
+                for (int dy = -kRadius; dy <= kRadius; ++dy) {
+                    const QRgb px = reinterpret_cast<const QRgb *>(tmp.constScanLine(std::clamp(y + dy, 0, kDim - 1)))[x];
+                    r += qRed(px);
+                    g += qGreen(px);
+                    b += qBlue(px);
+                }
+                reinterpret_cast<QRgb *>(buf.scanLine(y))[x] = qRgb(r / kWindow, g / kWindow, b / kWindow);
+            }
+        }
+    }
+
+    if (m_ambientProvider) {
+        m_ambientProvider->setImage(buf);
+    }
+    m_hasAmbientColors = true;
+    m_ambientCacheKey = img.cacheKey();
+    ++m_ambientRevision;
+    Q_EMIT ambientColorsChanged();
 }

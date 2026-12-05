@@ -20,7 +20,7 @@ add_executable(spectacle)
 if(NKSHOT_ENABLE_UI_CAPTURE)
     find_package(Qt6 REQUIRED COMPONENTS Test)
     target_link_libraries(spectacle PRIVATE Qt::Test)
-    target_sources(spectacle PRIVATE ../tests/ui/UiCapture.cpp ../tests/ui/RecordingAdapterChecks.cpp ../tests/ui/RecordingPreparationUiChecks.cpp ../tests/ui/RecordingControlsUiChecks.cpp ../tests/ui/TranslationUiChecks.cpp ../tests/ui/ScrollSessionUiChecks.cpp ../tests/ui/LocalMediaOpenUiChecks.cpp ../tests/ui/WindowOwnershipUiChecks.cpp ../tests/ui/TextCoverUiChecks.cpp ../tests/ui/FreeCropUiChecks.cpp ../tests/ui/ImageCombineUiChecks.cpp ../tests/ui/FrameInspectionUiChecks.cpp ../tests/ui/RecordingAutoStopUiChecks.cpp ../tests/ui/ImageAdjustmentsUiChecks.cpp ../tests/ui/ImageExportUiChecks.cpp ../tests/ui/RecentThumbnailsUiChecks.cpp ../tests/ui/MediaDropUiChecks.cpp ../tests/ui/VideoAnnotationsUiChecks.cpp)
+    target_sources(spectacle PRIVATE ../tests/ui/UiCapture.cpp ../tests/ui/RecordingAdapterChecks.cpp ../tests/ui/RecordingPreparationUiChecks.cpp ../tests/ui/RecordingControlsUiChecks.cpp ../tests/ui/TranslationUiChecks.cpp ../tests/ui/ScrollSessionUiChecks.cpp ../tests/ui/LocalMediaOpenUiChecks.cpp ../tests/ui/WindowOwnershipUiChecks.cpp ../tests/ui/FreeCropUiChecks.cpp ../tests/ui/ImageCombineUiChecks.cpp ../tests/ui/FrameInspectionUiChecks.cpp ../tests/ui/RecordingAutoStopUiChecks.cpp ../tests/ui/RecentThumbnailsUiChecks.cpp ../tests/ui/MediaDropUiChecks.cpp ../tests/ui/VideoAnnotationsUiChecks.cpp)
     target_include_directories(spectacle PRIVATE ${PROJECT_SOURCE_DIR}/tests/ui)
     target_compile_definitions(spectacle PRIVATE NKSHOT_ENABLE_UI_CAPTURE=1)
 
@@ -93,7 +93,8 @@ target_sources(spectacle PRIVATE
     Gui/OcrTextWindow.h
     Gui/ScrollCaptureWindow.cpp
     Gui/ScrollCaptureWindow.h
-    Gui/ImageCopyEditor.cpp
+    Gui/VideoAnnotationWindow.cpp
+    Gui/VideoAnnotationWindow.h
     Gui/PinnedImageWindow.cpp
     Gui/PinnedImageWindow.h
     Gui/CaptureThumbnailWindow.cpp
@@ -111,13 +112,8 @@ target_sources(spectacle PRIVATE
     Gui/ScreenshotModeMenu.cpp
     Gui/Selection.cpp
     Gui/SelectionEditor.cpp
-    Gui/SettingsDialog/GeneralOptionsPage.cpp
-    Gui/SettingsDialog/ImageSaveOptionsPage.cpp
-    Gui/SettingsDialog/OcrLanguageSelector.cpp
-    Gui/SettingsDialog/SettingsDialog.cpp
-    Gui/SettingsDialog/ShortcutsOptionsPage.cpp
-    Gui/SettingsDialog/VideoFormatComboBox.cpp
-    Gui/SettingsDialog/VideoSaveOptionsPage.cpp
+    Gui/SettingsDialog/SettingsWindow.cpp
+    Gui/SettingsDialog/SettingsWindow.h
     Gui/SmartSpinBox.cpp
     Gui/SpectacleMenu.cpp
     Gui/SpectacleWindow.cpp
@@ -184,12 +180,6 @@ qt6_generate_wayland_protocol_client_sources(spectacle
 if(PURPOSE_FOUND)
     target_link_libraries(spectacle PRIVATE KF6::PurposeWidgets)
 endif()
-
-ki18n_wrap_ui(spectacle
-    Gui/SettingsDialog/GeneralOptions.ui
-    Gui/SettingsDialog/ImageSaveOptions.ui
-    Gui/SettingsDialog/VideoSaveOptions.ui
-)
 
 # Needed to compile with Tesseract
 target_compile_options (spectacle PRIVATE -fexceptions)
@@ -262,11 +252,11 @@ qt_target_qml_sources(spectacle
     Gui/DialogPage.qml
     Gui/EditAction.qml
     Gui/EmptyPage.qml
-    Gui/ExportMenuButton.qml
     Gui/FloatingBackground.qml
     Gui/FloatingToolBar.qml
     Gui/GlassMenu.qml
     Gui/GlassMenuItem.qml
+    Gui/GlassMenuSeparator.qml
     Gui/SceenshotModeMenu.qml
     Gui/Handle.qml
     Gui/InlineMessageList.qml
@@ -310,7 +300,7 @@ qt_target_qml_sources(spectacle
     Gui/TextCoverPopup.qml
     Gui/ImageAdjustmentsPopup.qml
     Gui/ImageExportPopup.qml
-    Gui/ImageCopyEditor.qml
+    Gui/VideoAnnotationWindow.qml
     Gui/PinnedImage.qml
     Gui/CaptureThumbnail.qml
     Gui/WindowPickerOverlay.qml
@@ -318,6 +308,7 @@ qt_target_qml_sources(spectacle
     Gui/MediaDropTarget.qml
     Gui/ViewerPage.qml
     Gui/ViewerWindowControls.qml
+    Gui/SettingsWindow.qml
 )
 
 # The optional host module must not become a required QML import.

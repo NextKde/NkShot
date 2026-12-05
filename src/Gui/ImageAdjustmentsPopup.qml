@@ -23,7 +23,9 @@ Kos.LiquidDialog {
     width: Math.min(780, parent.width - 32)
     height: Math.min(wideLayout ? 440 : 540, parent.height - 32)
     anchors.centerIn: parent
-    sourceItem: parent
+    cornerRadius: 20
+    padding: 20
+    closePolicy: QQC.Popup.CloseOnEscape | QQC.Popup.CloseOnPressOutside
     focus: true
     header: null
     footer: null
@@ -86,8 +88,10 @@ Kos.LiquidDialog {
                     Layout.preferredWidth: root.wideLayout ? 400 : 320
                     Layout.preferredHeight: root.wideLayout ? 310 : 150
                     Layout.alignment: Qt.AlignTop
-                    radius: 14
-                    color: Kos.AppTheme.controlBackground
+                    radius: 12
+                    color: Kos.AppTheme.contentSecondaryBackground
+                    border.width: 1
+                    border.color: Kos.AppTheme.border
                     clip: true
                     Image {
                         id: preview

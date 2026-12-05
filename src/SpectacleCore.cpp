@@ -15,7 +15,6 @@
 #include "Gui/CaptureThumbnailWindow.h"
 #include "Gui/CaptureWindow.h"
 #include "Gui/ColorPickResultWindow.h"
-#include "Gui/ImageCopyEditor.h"
 #include "Gui/InlineMessageModel.h"
 #include "Gui/PinnedImageWindow.h"
 #include "Gui/QuickNoteWindow.h"
@@ -1417,14 +1416,7 @@ void SpectacleCore::showCaptureThumbnail(const QImage &image, const QString &sta
             showViewerIfGuiMode();
             return;
         }
-        auto *editor = new ImageCopyEditor(thumbnail->image(), getQmlEngine());
-        if (editor->status() != QQuickView::Ready) {
-            delete editor;
-            return;
-        }
-        editor->setScreen(thumbnail->screen());
-        editor->show();
-        editor->requestActivate();
+        openImageInViewer(thumbnail->image());
     });
     setCaptureThumbnailsVisible(true);
     layoutCaptureThumbnails();
@@ -1850,9 +1842,8 @@ QUrl SpectacleCore::openedMediaCopyUrl() const
         + (m_videoMode ? input.suffix().toLower() : QStringLiteral("png"))));
 }
 
-bool SpectacleCore::commitOpenedMedia(const QUrl &source, const QImage &image, bool video)
+void SpectacleCore::applyViewerMedia(const QUrl &source, const QImage &image, bool video, const QString &title)
 {
-    if (!canOpenMedia() || !source.isLocalFile() || (!video && image.isNull())) return false;
     ++m_captureEpoch;
     m_annotationSyncTimer->stop();
     m_cliOptions.fill(false);
@@ -1870,8 +1861,25 @@ bool SpectacleCore::commitOpenedMedia(const QUrl &source, const QImage &image, b
     initViewerWindow(ViewerWindow::Viewer);
     ViewerWindow::instance()->setAnnotating(!video);
     ViewerWindow::instance()->setVisible(true);
-    SpectacleWindow::setTitleForAll(video ? SpectacleWindow::Saved : SpectacleWindow::Unsaved, source.fileName());
+    SpectacleWindow::setTitleForAll(video ? SpectacleWindow::Saved : SpectacleWindow::Unsaved, title);
+}
+
+bool SpectacleCore::commitOpenedMedia(const QUrl &source, const QImage &image, bool video)
+{
+    if (!canOpenMedia() || !source.isLocalFile() || (!video && image.isNull()))
+        return false;
+    applyViewerMedia(source, image, video, source.fileName());
     return true;
+}
+
+ViewerWindow *SpectacleCore::openImageInViewer(const QImage &image, const QString &title)
+{
+    if (!canOpenMedia() || image.isNull())
+        return nullptr;
+    applyViewerMedia(QUrl(), image, false, title);
+    ViewerWindow::instance()->requestActivate();
+    ViewerWindow::instance()->fitWindowToImage();
+    return ViewerWindow::instance();
 }
 
 QUrl SpectacleCore::currentVideo() const

@@ -16,6 +16,8 @@ Kos.LiquidDialog {
     height: Math.min(500, parent ? parent.height - 32 : 500)
     x: parent ? (parent.width-width)/2 : 0
     y: parent ? (parent.height-height)/2 : 0
+    cornerRadius: 20
+    padding: 20
     focus: true
     header: null
     footer: null
@@ -141,6 +143,7 @@ Kos.LiquidDialog {
                     opacity: 1
                 }
                 Kos.LiquidActionButton {
+                    id: removeButton
                     objectName: "nkshotRecentRemove_" + row.index
                     anchors.right: parent.right
                     anchors.verticalCenter: parent.verticalCenter
@@ -150,8 +153,10 @@ Kos.LiquidDialog {
                     iconOnly: true
                     iconName: "trashRounded"
                     Accessible.name: i18nc("@action", "Remove %1 from this list", row.name)
-                    QQC.ToolTip.visible: hovered
-                    QQC.ToolTip.text: i18nc("@info", "Remove from list, not from disk")
+                    Kos.KosToolTip {
+                        target: removeButton
+                        text: i18nc("@info", "Remove from list, not from disk")
+                    }
                     onClicked: root.history.removeAt(row.index)
                 }
             }

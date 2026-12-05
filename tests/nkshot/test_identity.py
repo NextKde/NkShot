@@ -18,7 +18,7 @@ def read(path):
 class IdentityTests(unittest.TestCase):
     def test_shared_editor_navigation_is_view_only(self):
         nav = read('src/Gui/ImageViewportNavigation.qml')
-        editor = read('src/Gui/ImageCopyEditor.qml')
+        editor = read('src/Gui/VideoAnnotationWindow.qml')
         self.assertIn('acceptedButtons: Qt.MiddleButton', nav)
         self.assertIn('textInputFocused', nav)
         self.assertIn('mapFromItem', nav)
@@ -26,21 +26,7 @@ class IdentityTests(unittest.TestCase):
         self.assertNotIn('SpectacleCore', nav)
         self.assertNotIn('AnnotationDocument', nav)
         self.assertIn('nkshotCopyEditorActualSize', editor)
-        self.assertIn('enabled: !copyEditor.comparing', editor)
         self.assertIn('Gui/ImageViewportNavigation.qml', read('src/CMakeLists.txt'))
-
-    def test_before_preview_is_immutable_and_output_safe(self):
-        h = read('src/Gui/ImageCopyEditor.h')
-        cpp = read('src/Gui/ImageCopyEditor.cpp')
-        qml = read('src/Gui/ImageCopyEditor.qml')
-        for token in ('originalImage', 'compareAvailable', 'beginComparison', 'endComparison'):
-            self.assertIn(token, h)
-        self.assertIn('m_originalImage', cpp)
-        self.assertIn('QEvent::InputMethod', cpp)
-        self.assertIn('nkshotCopyEditorCompare', qml)
-        self.assertIn('Before editing', qml)
-        self.assertIn('Qt.TabFocus', qml)
-        self.assertNotIn('setBaseImage', qml)
 
     def test_export_speed_is_separate_from_playback(self):
         job = read('src/Media/VideoClipJob.h')
@@ -155,25 +141,20 @@ class IdentityTests(unittest.TestCase):
         self.assertIn('setApplicationDomain(QByteArrayLiteral("nkshot"))', main)
         self.assertIn(f'registerService(u"{APP_ID}"_s)', main)
 
-    def test_independent_copy_editor_owns_document(self):
-        implementation = read('src/Gui/ImageCopyEditor.cpp')
+    def test_video_annotation_window_owns_document(self):
+        implementation = read('src/Gui/VideoAnnotationWindow.cpp')
         self.assertNotIn('SpectacleCore', implementation)
         self.assertIn('new AnnotationDocument(this)', implementation)
-        editor = read('src/Gui/ImageCopyEditor.qml')
-        self.assertIn('readonly property var document: copyEditor.document', editor)
+        editor = read('src/Gui/VideoAnnotationWindow.qml')
+        self.assertIn('readonly property var document: annotationWindow.document', editor)
         self.assertGreaterEqual(editor.count('editorDocument: root.document'), 4)
-        self.assertIn('QMessageBox::Discard|QMessageBox::Cancel', implementation)
-        self.assertIn('QSaveFile file(paths.first())', implementation)
-        self.assertIn('m_savedImage=snapshot', implementation)
-        self.assertIn('hasUnsavedChanges()', implementation)
-        self.assertIn('StandardKey.Save', editor)
 
     def test_clipboard_import_is_explicit_and_isolated(self):
         impl = read('src/Gui/ViewerWindow.cpp')
         body = impl.split('QQuickWindow *ViewerWindow::editClipboardImage()')[1].split('void ViewerWindow::finishOpeningMedia()')[0]
         self.assertIn('if(!canOpenMedia())return nullptr', body)
         self.assertIn('mime->hasImage()', body)
-        self.assertIn('new ImageCopyEditor(image,engine())', body)
+        self.assertIn('openImageInViewer(image', body)
         self.assertNotIn('setBaseImage', body)
         self.assertNotIn('setImage(', body)
         self.assertNotIn('dataChanged', impl)
@@ -225,7 +206,7 @@ class IdentityTests(unittest.TestCase):
         self.assertIn('m_clipJob->cropRect() != cropRect', read('src/Gui/ViewerWindow.cpp'))
 
     def test_video_annotations_reuse_isolated_editor(self):
-        impl = read('src/Gui/ImageCopyEditor.cpp')
+        impl = read('src/Gui/VideoAnnotationWindow.cpp')
         self.assertIn('annotationsImage().copy()', impl)
         self.assertIn('m_document->transform().isIdentity()', impl)
         self.assertIn('annotationsCommitted(overlay)', impl)
@@ -308,12 +289,16 @@ class IdentityTests(unittest.TestCase):
             self.assertIn('enabled: !SpectacleCore.videoMode', read('src/Gui/' + name))
 
     def test_recording_and_ocr_gates_retained(self):
+        capture = read('src/Gui/CaptureOverlay.qml')
+        self.assertIn('RecordingModeMenu', capture)
+        self.assertIn('supportedRecordingModes !== VideoPlatform.NoRecordingModes', capture)
         viewer = read('src/Gui/ViewerPage.qml')
-        self.assertIn('RecordingModeMenu.popup(moreButton)', viewer)
-        self.assertIn('supportedRecordingModes !== VideoPlatform.NoRecordingModes', viewer)
         self.assertIn('action: OcrAction {}', viewer)
         self.assertIn('SpectacleCore.ocrAvailable', viewer)
         self.assertIn('!SpectacleCore.videoMode', viewer)
+        for legacy in ('OptionsMenu.popup', 'ExportMenu.popup', 'ScreenshotModeMenu.popup',
+                       'RecordingModeMenu.popup', 'HelpMenu.popup'):
+            self.assertNotIn(legacy, viewer)
 
     def test_kos_sources_match_pinned_snapshot(self):
         gitmodules = read('.gitmodules')
@@ -331,10 +316,9 @@ class IdentityTests(unittest.TestCase):
         toolbar = read('src/Gui/FloatingToolBar.qml')
         self.assertIn('Kos.LiquidPanelSurface', toolbar)
         self.assertIn('reduceTransparency: !Settings.useLiquidMaterial', toolbar)
-        ui = ET.fromstring(read('src/Gui/SettingsDialog/GeneralOptions.ui'))
-        names = {widget.attrib.get('name') for widget in ui.iter('widget')}
-        self.assertIn('kcfg_useLiquidMaterial', names)
-        self.assertIn('kcfg_reduceUiMotion', names)
+        settings_qml = read('src/Gui/SettingsWindow.qml')
+        self.assertIn('Settings.useLiquidMaterial', settings_qml)
+        self.assertIn('Settings.reduceUiMotion', settings_qml)
 
     def test_recording_output_precedes_capture_stream(self):
         source = read('src/Platforms/VideoPlatformWayland.cpp')
@@ -364,12 +348,10 @@ class IdentityTests(unittest.TestCase):
         self.assertIn('!url.isLocalFile()', policy)
 
     def test_explicit_image_export_keeps_png_save_point(self):
-        source = read('src/Gui/ImageCopyEditor.cpp')
-        body = source[source.index('bool ImageCopyEditor::exportAs'):source.index('QQuickWindow *ImageCopyEditor::finishCopy')]
-        self.assertIn('const QImage snapshot = m_document->renderToImage()', body)
+        source = read('src/Gui/ViewerWindow.cpp')
+        body = source[source.index('bool ViewerWindow::exportImageAs'):source.index('void ViewerWindow::createImageCopy')]
+        self.assertIn('const QImage snapshot = doc->renderToImage()', body)
         self.assertIn('saveImageCopy(snapshot', body)
-        self.assertNotIn('m_savedImage=', body)
-        self.assertNotIn('m_savedImage =', body)
         encoder = read('src/Imaging/ImageExport.cpp')
         self.assertIn('setDirectWriteFallback(false)', encoder)
         self.assertIn('flattened.fill(Qt::white)', encoder)
@@ -389,15 +371,15 @@ class IdentityTests(unittest.TestCase):
 
     def test_adjustments_are_isolated_and_reusable(self):
         helper = read('src/Imaging/ImageAdjustments.cpp')
-        editor = read('src/Gui/ImageCopyEditor.cpp')
+        viewer = read('src/Gui/ViewerWindow.cpp')
         popup = read('src/Gui/ImageAdjustmentsPopup.qml')
         self.assertNotIn('applyColorAdjustment', helper)
         self.assertNotIn('SpectacleCore', helper)
         self.assertIn('return source.copy()', helper)
-        self.assertIn('const auto snapshot = m_adjustmentPreview->source()', editor)
-        self.assertIn('const auto options = m_adjustmentPreview->options()', editor)
-        self.assertIn('QtConcurrent::run([snapshot, options]', editor)
-        self.assertIn('if (editToolsBlocked()) return', editor)
+        self.assertIn('m_adjustmentPreview->source()', viewer)
+        self.assertIn('m_adjustmentPreview->options()', viewer)
+        self.assertIn('NkShot::Imaging::adjustedCopy(snapshot, options)', viewer)
+        self.assertIn('QtConcurrent::run([snapshot, transform]', viewer)
         self.assertIn('root.updatePreview()', popup)
         self.assertIn('resetValues()', popup)
 
@@ -418,15 +400,15 @@ class IdentityTests(unittest.TestCase):
     def test_text_cover_is_reviewed_and_separate(self):
         renderer = read('src/Imaging/TextCover.cpp')
         session = read('src/Gui/TextCoverSession.cpp')
-        editor = read('src/Gui/ImageCopyEditor.cpp')
+        viewer = read('src/Gui/ViewerWindow.cpp')
         popup = read('src/Gui/TextCoverPopup.qml')
         self.assertIn('QImage::Format_RGB32', renderer)
         self.assertIn('result.fill(Qt::white)', renderer)
         self.assertIn('painter.fillRect(rect,Qt::black)', renderer)
         self.assertIn('!result.wordsComplete', session)
         self.assertIn('epoch==m_epoch', session)
-        self.assertIn('const auto regions = m_textCoverSession->selectedRegions()', editor)
-        self.assertIn('QtConcurrent::run([snapshot, regions]', editor)
+        self.assertIn('m_textCoverSession->selectedRegions()', viewer)
+        self.assertIn('NkShot::Imaging::coveredTextCopy(snapshot, regions)', viewer)
         self.assertIn('clearMatches()', popup)
         self.assertIn('OCR can miss text', popup)
 
@@ -445,7 +427,7 @@ class IdentityTests(unittest.TestCase):
         self.assertIn('pinVideoFrame(videoOutput.videoSink', view)
 
     def test_qml_returned_windows_keep_cpp_lifetime(self):
-        for name in ('PinnedImageWindow', 'ImageCopyEditor', 'QuickNoteWindow', 'ColorPickerWindow', 'ScrollCaptureWindow', 'FrameInspectionWindow'):
+        for name in ('PinnedImageWindow', 'VideoAnnotationWindow', 'QuickNoteWindow', 'ColorPickerWindow', 'ScrollCaptureWindow', 'FrameInspectionWindow', 'SettingsDialog/SettingsWindow'):
             source = read('src/Gui/' + name + '.cpp')
             self.assertIn('QQmlEngine::setObjectOwnership(this, QQmlEngine::CppOwnership)', source)
 

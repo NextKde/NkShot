@@ -16,7 +16,9 @@ Kos.LiquidDialog {
     readonly property var formats: jpegAvailable ? (webpAvailable ? [0, 1] : [0]) : (webpAvailable ? [1] : [])
     width: Math.min(360, parent.width - 32)
     anchors.centerIn: parent
-    sourceItem: parent
+    cornerRadius: 20
+    padding: 20
+    closePolicy: QQC.Popup.CloseOnEscape | QQC.Popup.CloseOnPressOutside
     focus: true
     header: null
     footer: null

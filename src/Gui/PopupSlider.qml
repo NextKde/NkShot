@@ -1,11 +1,12 @@
 // SPDX-License-Identifier: GPL-3.0-only
 import QtQuick
 import Kos.Ui as Kos
+import org.kde.spectacle.private
 
 Kos.LiquidSlider {
     id: root
     implicitHeight: 28
-    materialForm: true
+    materialForm: !Settings.useLiquidMaterial
     appearanceMode: Kos.AppTheme.dark ? "dark" : "light"
     accentColor: Kos.AppTheme.accent
     trackColor: Kos.AppTheme.controlBackground

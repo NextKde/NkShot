@@ -13,7 +13,9 @@ Kos.LiquidDialog {
     width: Math.min(780, parent.width - 32)
     height: Math.min(wideLayout ? 500 : 600, parent.height - 32)
     anchors.centerIn: parent
-    sourceItem: parent
+    cornerRadius: 20
+    padding: 20
+    closePolicy: QQC.Popup.CloseOnEscape | QQC.Popup.CloseOnPressOutside
     focus: true
     header: null
     footer: null
@@ -77,7 +79,8 @@ Kos.LiquidDialog {
                     Layout.preferredWidth: root.wideLayout ? 400 : 320
                     Layout.preferredHeight: root.wideLayout ? 330 : 160
                     Layout.alignment: Qt.AlignTop
-                    radius: 14; color: Kos.AppTheme.controlBackground
+                    radius: 12; color: Kos.AppTheme.contentSecondaryBackground
+                    border.width: 1; border.color: Kos.AppTheme.border
                     clip: true
                     Image {
                         id: preview
@@ -206,8 +209,11 @@ Kos.LiquidDialog {
                                     Layout.fillWidth: true
                                     implicitHeight: root.matchRowHeight
                                     text: modelData.text
-                                    QQC.ToolTip.visible: hovered && contentItem.truncated
-                                    QQC.ToolTip.text: text
+                                    Kos.KosToolTip {
+                                        target: matchBox
+                                        text: matchBox.text
+                                        enabled: matchBox.contentItem && matchBox.contentItem.truncated
+                                    }
                                     checked: {
                                         const selected = root.session ? root.session.selectedCount : 0
                                         return root.session && root.session.isSelected(index)

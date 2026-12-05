@@ -76,15 +76,27 @@ Grid {
         }
     }
 
+    function positionPopover(popover, anchor) {
+        const win = Window.window
+        const pos = anchor.mapToItem(root, 0, 0)
+        let targetX = Math.round(pos.x + anchor.width / 2 - popover.width / 2)
+        if (win) {
+            const winLeft = root.mapFromItem(null, 8, 0).x
+            const winRight = root.mapFromItem(null, win.width - popover.width - 8, 0).x
+            targetX = Math.max(winLeft, Math.min(targetX, winRight))
+        }
+        const inBottomHalf = win ? root.mapToItem(null, 0, pos.y + anchor.height / 2).y > win.height * 0.5 : false
+        popover.x = targetX
+        popover.y = Math.round(inBottomHalf ? (pos.y - popover.height - 6) : (pos.y + anchor.height + 6))
+    }
+
     function openColorPopover(option, anchor) {
         if (fontPopover.visible) {
             fontPopover.close()
         }
         colorPopover.activeOption = option
         colorPopover.selectedColor = currentColorForOption(option)
-        const pos = anchor.mapToItem(root, 0, anchor.height + 6)
-        colorPopover.x = Math.round(pos.x + anchor.width / 2 - colorPopover.width / 2)
-        colorPopover.y = Math.round(pos.y)
+        positionPopover(colorPopover, anchor)
         colorPopover.open()
     }
 
@@ -107,9 +119,7 @@ Grid {
             colorPopover.close()
         }
         fontPopover.selectedFont = root.useSelectionOptions ? root.selectedItem.font : root.tool.font
-        const pos = anchor.mapToItem(root, 0, anchor.height + 6)
-        fontPopover.x = Math.round(pos.x + anchor.width / 2 - fontPopover.width / 2)
-        fontPopover.y = Math.round(pos.y)
+        positionPopover(fontPopover, anchor)
         fontPopover.open()
     }
 

@@ -26,10 +26,12 @@
 #include <QSessionManager>
 
 #include <KAboutData>
+#include <KConfigGroup>
 #include <KCrash>
 #include <KDBusService>
 #include <KLocalizedString>
 #include <KMessageBox>
+#include <KSharedConfig>
 #include <KWindowSystem>
 
 using namespace Qt::StringLiterals;
@@ -52,6 +54,10 @@ int main(int argc, char **argv)
 #endif
 
     KLocalizedString::setApplicationDomain(QByteArrayLiteral("nkshot"));
+    const QString uiLang = KSharedConfig::openConfig(u"nkshotrc"_s)->group(u"General"_s).readEntry(u"uiLanguage"_s, QString()).trimmed();
+    if (!uiLang.isEmpty()) {
+        KLocalizedString::setLanguages({uiLang});
+    }
     QCoreApplication::setOrganizationDomain(u"nextkde.org"_s);
 
     KAboutData aboutData(u"nkshot"_s,
